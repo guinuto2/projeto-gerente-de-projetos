@@ -53,12 +53,14 @@ test('subatividade órfã continua disponível para consulta', () => {
 });
 
 
-test('cor das linhas considera prazo, conclusão e ausência de prazo sem sinalizações enganosas', () => {
+test('amarelo exclusivo de atividades em andamento, mesmo quando atrasadas ou sem prazo', () => {
   const hoje = '2026-11-26';
-  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Em andamento', termino: '2026-11-25' }), hoje), 'atrasada');
-  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Planejado', termino: '2026-11-26' }), hoje), 'noPrazo');
-  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Em andamento', termino: '2026-12-05' }), hoje), 'noPrazo');
-  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Bloqueado', termino: '2026-12-05' }), hoje), 'noPrazo');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Em andamento', termino: '2026-11-25' }), hoje), 'andamento');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Planejado', termino: '2026-11-26' }), hoje), 'neutra');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Em andamento', termino: '2026-12-05' }), hoje), 'andamento');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Bloqueado', termino: '2026-12-05' }), hoje), 'neutra');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Planejado', termino: '2026-11-25' }), hoje), 'atrasada');
+  assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Em andamento', termino: '' }), hoje), 'andamento');
   assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Concluído', termino: '2026-11-20' }), hoje), 'concluida');
   assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Cancelado', termino: '2026-11-20' }), hoje), 'neutra');
   assert.equal(corLinhaTarefa(atividadeTeste({ status: 'Planejado', termino: '' }), hoje), 'neutra');
@@ -79,9 +81,9 @@ test('ao abrir outra atividade principal, a anterior fecha; clicar na mesma reco
 test('Kanban usa a mesma regra de cores da lista e não duplica atividades', () => {
   const atividades = agruparTarefasPatrocinador(itens, '2026-11-26').flatMap(grupo => grupo.atividades);
   const colunas = colunasKanbanTarefasPatrocinador(atividades, '2026-11-26');
-  assert.deepEqual(colunas.map(c => c.titulo), ['Atrasadas', 'No prazo', 'Concluídas', 'Sem prazo / Canceladas']);
-  assert.deepEqual(colunas.map(c => c.atividades.length), [0, 2, 1, 0]);
-  assert.deepEqual(colunas[1].atividades.map(a => a.principal.codigo), ['3.0', '3.1']);
+  assert.deepEqual(colunas.map(c => c.titulo), ['Atrasadas', 'Em andamento', 'Concluídas', 'A fazer / Sem prazo / Canceladas']);
+  assert.deepEqual(colunas.map(c => c.atividades.length), [0, 1, 1, 1]);
+  assert.deepEqual(colunas[1].atividades.map(a => a.principal.codigo), ['3.0']);
   assert.deepEqual(colunas[2].atividades.map(a => a.principal.codigo), ['2.0']);
   assert.deepEqual(colunas[1].atividades[0].subatividades.map(s => s.codigo), ['3.0.1', '3.0.2']);
   assert.equal(atividades.length, 3, 'os dados originais permanecem na lista');
@@ -89,7 +91,7 @@ test('Kanban usa a mesma regra de cores da lista e não duplica atividades', () 
 
 test('Kanban distingue atrasadas e tarefas sem prazo ou canceladas', () => {
   const extras = [
-    atividadeTeste({ codigo: '1.0', status: 'Em andamento', termino: '2026-11-25' }),
+    atividadeTeste({ codigo: '1.0', status: 'Planejado', termino: '2026-11-25' }),
     atividadeTeste({ codigo: '1.1', status: 'Planejado', termino: '' }),
     atividadeTeste({ codigo: '1.2', status: 'Cancelado', termino: '2026-11-20' }),
   ];
@@ -130,11 +132,13 @@ test('kanban por andamento: colunas, ordem pelo término e textos de prazo', () 
     t({ codigo: '1.9', inicio: '2026-10-13', termino: '2026-10-13' }),
     t({ codigo: 'T4', inicio: '2026-10-01', termino: '2026-10-02' }),
     t({ codigo: '9.9', termino: '' }),
+    t({ codigo: 'A1', termino: '2026-09-20' }),
+    t({ codigo: 'S1', status: 'Em andamento', termino: '' }),
     t({ codigo: '8.8', status: 'Cancelado', termino: '2026-09-01' }),
   ];
   const { colunas, outras } = kanbanPorAndamento(tarefas, hoje);
   assert.deepEqual(Object.fromEntries(colunas.map(c => [c.id, c.atividades.map(x => x.principal.codigo)])), {
-    atrasadas: ['T5'], andamento: ['1.7', 'M1'], aFazer: ['T4', '1.9'], concluidas: ['1.6', '1.3'],
+    atrasadas: ['A1'], andamento: ['T5', '1.7', 'M1', 'S1'], aFazer: ['T4', '1.9'], concluidas: ['1.6', '1.3'],
   }, 'abertas pelo término; concluídas da mais recente para a mais antiga');
   assert.deepEqual(outras.map(x => x.principal.codigo), ['8.8', '9.9'], 'sem prazo e canceladas fora das colunas');
   const p = (codigo: string) => prazoDoCartao(tarefas.find(x => x.principal.codigo === codigo)!.principal, hoje);
@@ -143,6 +147,8 @@ test('kanban por andamento: colunas, ordem pelo término e textos de prazo', () 
   assert.deepEqual(p('T4'), { texto: 'de 01/10 a 02/10', alerta: false });
   assert.deepEqual(p('1.9'), { texto: 'em 13/10', alerta: false });
   assert.deepEqual(p('T5'), { texto: 'atrasada desde 25/09', alerta: true });
+  assert.deepEqual(p('S1'), { texto: 'sem prazo definido', alerta: false });
+  assert.deepEqual(p('A1'), { texto: 'atrasada desde 20/09', alerta: true });
   assert.deepEqual(p('1.6'), { texto: 'concluída em 16/09', alerta: false });
-  assert.deepEqual(resumoKanbanPatrocinador(tarefas, hoje), { atividades: 9, subatividades: 0, andamento: 2, terminamHoje: 1, atrasadas: 1, aFazer: 2, concluidas: 2 });
+  assert.deepEqual(resumoKanbanPatrocinador(tarefas, hoje), { atividades: 11, subatividades: 0, andamento: 4, andamentoAtrasadas: 1, terminamHoje: 1, atrasadas: 1, aFazer: 2, concluidas: 2 });
 });

@@ -168,3 +168,9 @@ export function faltasFaturamento(f: { modeloFaturamento?: string; contrato?: st
   return [!(f.contrato || '').trim() && `informe o número do contrato/pedido (exigido no modelo ${f.modeloFaturamento})`,
           !f.dataAssinatura && `informe a data de assinatura do contrato (exigida no modelo ${f.modeloFaturamento})`].filter((x): x is string => !!x);
 }
+
+/** Parceiro informado exige uma pessoa identificada com essa função na equipe. */
+export function faltasParceiro(f: Pick<Projeto, 'parceiro' | 'equipe'>): string[] {
+  if (!f.parceiro?.trim() || f.equipe.some(m => m.funcao.trim().toLowerCase() === 'parceiro' && m.nome.trim())) return [];
+  return ['adicione ao menos uma pessoa com a função Parceiro na equipe do projeto'];
+}

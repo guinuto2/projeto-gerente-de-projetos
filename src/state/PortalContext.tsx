@@ -18,7 +18,7 @@ import { avisoDentroDoPrazo, destinatariosAviso } from '../lib/notificacoes';
 import { emailsDoCliente, inicioDaSemana, montarStatusReport } from '../lib/statusReport';
 import { lancadaParaTecnico } from '../lib/dependencias';
 import { ConflitoEdicao } from '../services/FonteSharePoint';
-import { CAMPOS_STATUS, checklistGate, conferirDatas, conferirStatus, riscoAltoSemMitigacao } from '../lib/validacoes';
+import { CAMPOS_STATUS, checklistGate, conferirDatas, conferirStatus, faltasParceiro, riscoAltoSemMitigacao } from '../lib/validacoes';
 import { pessoasDaLista, type PessoaApp } from '../lib/pessoas';
 import { PAPEIS, papelDaFuncao, type Papel } from '../lib/permissoes';
 import { useToast } from './ToastContext';
@@ -732,6 +732,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       },
       async submeterRascunho(cod, modo) {
         const p = projeto(cod), g1 = p.fases.find(g => g.gate === 'G1');
+        const faltas = faltasParceiro(p);
+        if (faltas.length) throw new Error('Não foi possível concluir o cadastro: ' + faltas.join('; ') + '.');
         const novoProj = { projeto: p, atividades: dados.atividades[cod] || [], riscos: dados.riscos[cod] || [] };
         if (modo === 'aprovacao') {
           await fonte.salvarProjeto(p, { situacaoCadastro: 'Em aprovação' });
@@ -922,6 +924,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         aplicar(novo);
       },
       async criarProjeto(novoProjeto) {
+        if (novoProjeto.projeto.situacaoCadastro !== 'Rascunho') {
+          const faltas = faltasParceiro(novoProjeto.projeto);
+          if (faltas.length) throw new Error('Não foi possível concluir o cadastro: ' + faltas.join('; ') + '.');
+        }
         await fonte.criarProjeto(novoProjeto);
         if (fonte.modo === 'sharepoint') { aplicar(await garantirGates(fonte, await fonte.carregar())); return; }
         const c = novoProjeto.projeto.codigo;

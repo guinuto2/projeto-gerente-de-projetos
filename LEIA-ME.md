@@ -1,5 +1,24 @@
 # Central Systech — v4.8 (React)
 
+**Kanban na aba Tarefas também para o PMO** — o PMO tem a mesma aba Tarefas dos patrocinadores (kanban por andamento e
+lista), logo depois do Ciclo de vida, que continua sendo a aba padrão dele. A página Atualizar status não tem mais o kanban:
+fica só a lista da semana, com os filtros de projeto e de busca e o painel da atividade (o componente KanbanAtividades foi
+removido, com o estilo e os testes dele).
+
+**Celular** — (1) efeitos de "passar o mouse" só valem com mouse: o build (`vite.config.ts`) coloca cada `:hover` em
+`@media (hover: hover)`, então no toque nada fica destacado depois de tirar o dedo; a dica das barras do Gantt também só
+aparece com mouse, e linhas/cartões destacam com o foco do teclado (`:focus-visible`), não com o foco do toque.
+(2) Celular deitado: o layout de celular (barra no topo com ☰) vale também para telas baixas com toque
+(`(max-height: 560px) and (pointer: coarse)`); a barra lateral fica para telas altas ou com mouse (notebooks e tablets não
+mudam), respeitando o recorte da câmera nas laterais. (3) Ciclo de vida em lista vertical com os gates entre as fases, e
+cronogramas (Gantt do projeto, Gantt do técnico/patrocinador e Cronogramas do PMO) com o nome em cima e a barra embaixo,
+na largura da tela, sem rolar de lado. (4) Filtros de seleção única (equipes, fases, histórico, acompanhamento, tarefas do
+patrocinador, atividades do cliente): no celular viram um botão com a opção escolhida que abre uma janela de baixo para
+cima com as opções (`src/components/ui/Chips.tsx`); no computador continuam como abas.
+(5) Abas do projeto (Ciclo de vida, Dashboard, Riscos…): quando não cabem, setas ‹ › e esmaecido só do lado em que há mais
+abas, rolagem que encaixa, a aba escolhida sempre centralizada (inclusive ao abrir direto numa aba), setas do teclado para
+trocar de aba e "Exportar cronograma" fora da faixa (no celular, numa linha própria) — `src/components/ui/Abas.tsx`.
+
 **Visual "mesa de controle" (Proposta A)** — só aparência, nenhuma funcionalidade alterada:
 navegação na barra lateral escura com ícones, agenda, avisos e usuário (no celular continua a barra no topo com o menu),
 letra Public Sans com números alinhados, indicadores numa faixa única, filtros como abas sublinhadas e cantos discretos.

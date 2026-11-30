@@ -50,7 +50,9 @@ for (const papel of ['Patrocinador VMware', 'Patrocinador Geral'] as const) {
     assert.match(html, /Tarefas do projeto/);
     assert.match(html, /Configurar vCenter/);
     assert.match(html, /role="progressbar"[^>]*aria-valuenow="60"/);
-    assert.match(html, /Consulta somente leitura/);
+    assert.doesNotMatch(html, /Consulta somente leitura/);
+    assert.match(html, /ordenadas pelo término\./);
+    assert.match(html, /role="tab"[^>]*>Tarefas<\/button>/);
     assert.doesNotMatch(html, /Exportar cronograma/); // botão exclusivo dos demais perfis
     assert.doesNotMatch(html, /Editar atividade|Salvar atividade|Nova atividade/);
   });
@@ -66,12 +68,14 @@ test('acesso a abas ocultas por URL retorna à aba visível, sem montar o conte�
   }
 });
 
-test('PMO preserva Dashboard, Riscos, Escopo e premissas e não recebe a aba do patrocinador', () => {
+test('PMO preserva Dashboard, Riscos, Escopo e premissas e recebe a aba Tarefas (kanban) depois do Ciclo de vida', () => {
   papelAtual = 'PMO';
   const html = renderPagina('/projeto/VCF-01/cronograma');
   const abas = titulosAbas(html);
   for (const id of ['Dashboard', 'Riscos', 'Escopo e premissas']) assert.ok(abas.includes(id));
-  assert.ok(!abas.includes('Tarefas'));
+  assert.match(html, /role="tab"[^>]*>Tarefas<\/button>/);
+  assert.ok(abas.includes('Tarefas'), 'o PMO tem a mesma aba Tarefas dos patrocinadores');
+  assert.ok(abas.indexOf('Ciclo de vida') < abas.indexOf('Tarefas'), 'Ciclo de vida continua antes (e é a aba padrão do PMO)');
   assert.match(html, /Exportar cronograma/); // botão continua disponível ao PMO
 });
 
@@ -91,8 +95,8 @@ test('subatividades são preparadas com progressos individuais, sem editar', () 
   assert.match(html, /role="progressbar"/);
 });
 
-test('a aba do patrocinador não é exibida para PMO, Técnico ou Cliente mesmo invocada diretamente', () => {
-  for (const papel of ['PMO', 'Técnico', 'Cliente'] as const) {
+test('a aba Tarefas (kanban) não é exibida para Técnico ou Cliente mesmo invocada diretamente', () => {
+  for (const papel of ['Técnico', 'Cliente'] as const) {
     papelAtual = papel;
     const html = renderToStaticMarkup(createElement(AbaTarefasPatrocinador, { projeto }));
     assert.equal(html, '');
@@ -201,9 +205,9 @@ test('tarefas dos patrocinadores mantêm cores por situação sem busca ou filtr
   try {
     const html = renderToStaticMarkup(createElement(AbaTarefasPatrocinador, { projeto }));
     for (const [classe, nome] of [
-      ['atrasada', 'Tarefa atrasada'],
+      ['andamento', 'Tarefa atrasada'],
       ['concluida', 'Tarefa concluída'],
-      ['noPrazo', 'Tarefa no prazo'],
+      ['neutra', 'Tarefa no prazo'],
       ['neutra', 'Tarefa sem prazo'],
       ['neutra', 'Tarefa cancelada'],
     ]) {
@@ -221,9 +225,9 @@ test('tarefas dos patrocinadores mantêm cores por situação sem busca ou filtr
   assert.ok(codigo.includes("sub ? 'patTarefaSub' : `patTarefaCor-${corLinhaTarefa(a, hoje)}`"),
     'subatividades não devem usar a cor de fundo do status');
   const css = readFileSync(join(process.cwd(), 'src/styles/global.css'), 'utf8');
-  for (const nome of ['atrasada', 'concluida', 'noPrazo']) {
+  for (const nome of ['atrasada', 'concluida', 'andamento']) {
     assert.ok(css.includes(`.patTarefaItem.patTarefaCor-${nome}`), `Falta o estilo de ${nome}`);
-    assert.ok(css.includes(`--pat-fundo-${nome === 'noPrazo' ? 'no-prazo' : nome}:`));
+    assert.ok(css.includes(`--pat-fundo-${nome}:`));
   }
   assert.match(css, /:root\[data-theme="dark"\] \.patTarefaTabela/);
   assert.match(css, /\.patTarefaLinha:hover, \.patTarefaLinha:focus-visible/);
@@ -237,7 +241,7 @@ test('linhas de tarefas e subatividades possuem separação visível sem perder 
   assert.match(css, /\.projetoPatrocinador \.patTarefaSub \+ \.patTarefaSub \{ border-top: 4px solid var\(--cinza\); \}/);
   assert.match(css, /\.patTarefaItem\.patTarefaCor-atrasada/);
   assert.match(css, /\.patTarefaItem\.patTarefaCor-concluida/);
-  assert.match(css, /\.patTarefaItem\.patTarefaCor-noPrazo/);
+  assert.match(css, /\.patTarefaItem\.patTarefaCor-andamento/);
   assert.match(css, /:root\[data-theme="dark"\] \.patTarefaTabela/);
 });
 
@@ -257,15 +261,15 @@ test('subatividades possuem fundo e texto de status neutros; barras preservam su
   assert.ok(componente.includes("sub ? 'patTarefaSub' : `patTarefaCor-${corLinhaTarefa(a, hoje)}`"));
   const css = readFileSync(join(process.cwd(), 'src/styles/global.css'), 'utf8');
   assert.match(css, /\.patTarefaSub \{[^}]*--pat-tarefa-linha-fundo: var\(--pat-fundo-neutra\)/s);
-  assert.match(css, /\.patTarefaSub \.patTarefaStatus, \.patTarefaSub \.patTarefaAtraso \{ color: var\(--medio\); \}/);
+  assert.match(css, /\.patTarefaSub \.patTarefaStatus \{ color: var\(--medio\); \}/);
   assert.match(css, /\.patTarefaPreenchimento\.concluida \{ background: var\(--g-concluido\); \}/);
   assert.match(css, /\.patTarefaPreenchimento\.atrasada, \.patTarefaPreenchimento\.bloqueada \{ background: var\(--g-atrasado\); \}/);
   assert.match(css, /\.projetoPatrocinador \.patTarefaSub \+ \.patTarefaSub \{ border-top: 4px solid var\(--cinza\); \}/);
 });
 
 
-test('patrocinadores iniciam no Kanban e podem alternar para Lista sem perder a tabela existente', () => {
-  for (const papel of ['Patrocinador VMware', 'Patrocinador Geral'] as const) {
+test('patrocinadores e PMO iniciam no Kanban e podem alternar para Lista sem perder a tabela existente', () => {
+  for (const papel of ['Patrocinador VMware', 'Patrocinador Geral', 'PMO'] as const) {
     papelAtual = papel;
     const html = renderToStaticMarkup(createElement(AbaTarefasPatrocinador, { projeto }));
     assert.match(html, /aria-label="Visualização das tarefas"/);
@@ -278,7 +282,7 @@ test('patrocinadores iniciam no Kanban e podem alternar para Lista sem perder a 
     assert.doesNotMatch(html, /Filtrar tarefas por situação/, 'no kanban as colunas já separam a situação');
     assert.doesNotMatch(html, /Buscar atividade ou subatividade|Todos os responsáveis/);
   }
-  papelAtual = 'PMO';
+  papelAtual = 'Técnico';
   assert.equal(renderToStaticMarkup(createElement(AbaTarefasPatrocinador, { projeto })), '');
 });
 
@@ -287,9 +291,10 @@ test('Kanban por andamento: quatro colunas, concluídas em verde claro, atrasada
     atividadeTeste({ codigo: '1.0', nome: 'Atividade atrasada', fase: 'Execução', status: 'Em andamento', termino: '2026-11-20' }),
     atividadeTeste({ codigo: '2.0', nome: 'Atividade no prazo', fase: 'Execução', status: 'Planejado', termino: '2026-12-20' }),
     atividadeTeste({ codigo: '2.1', nome: 'Subatividade concluída', pai: '2.0', fase: 'Execução', status: 'Concluído', termino: '2026-11-20' }),
-    atividadeTeste({ codigo: '2.2', nome: 'Subatividade pendente', pai: '2.0', fase: 'Execução', status: 'Em andamento', termino: '2026-12-20', percentual: 45 }),
+    atividadeTeste({ codigo: '2.2', nome: 'Subatividade pendente', pai: '2.0', fase: 'Execução', status: 'Em andamento', termino: '2026-11-25', percentual: 45 }),
     atividadeTeste({ codigo: '3.0', nome: 'Atividade concluída', fase: 'Execução', status: 'Concluído', termino: '2026-11-20' }),
     atividadeTeste({ codigo: '4.0', nome: 'Atividade sem prazo', fase: 'Execução', status: 'Planejado', termino: '' }),
+    atividadeTeste({ codigo: '5.0', nome: 'Planejada vencida', fase: 'Execução', status: 'Planejado', termino: '2026-11-21' }),
   ];
   const tarefas = todas.filter(a => !a.pai).map(a => ({ principal: a, subatividades: todas.filter(s => s.pai === a.codigo) }));
   const html = renderToStaticMarkup(createElement(QuadroKanbanTarefasPatrocinador, {
@@ -301,18 +306,25 @@ test('Kanban por andamento: quatro colunas, concluídas em verde claro, atrasada
   assert.equal((html.match(/class="patTarefaKanbanColuna col-/g) || []).length, 4);
   for (const nome of ['Atrasadas', 'Em andamento', 'A fazer', 'Concluídas', 'Sem prazo ou canceladas']) assert.ok(html.includes(nome), `falta ${nome}`);
   assert.match(html, /aria-label="Resumo das tarefas"/);
-  for (const cor of ['atrasada', 'noPrazo', 'concluida', 'neutra']) assert.match(html, new RegExp(`patTarefaKanbanCartao patTarefaCor-${cor}`));
+  for (const cor of ['atrasada', 'andamento', 'concluida', 'neutra']) assert.match(html, new RegExp(`patTarefaKanbanCartao patTarefaCor-${cor}`));
+  const emAndamento = html.split('class="patTarefaKanbanColuna col-andamento"')[1].split('class="patTarefaKanbanColuna col-aFazer"')[0];
+  assert.match(emAndamento, /patTarefaKanbanCartao patTarefaCor-andamento[\s\S]*?Atividade atrasada[\s\S]*?class="alerta">atrasada desde 20\/11/);
+  assert.match(html, /class="alerta">1 em atraso/);
+  const aFazer = html.split('class="patTarefaKanbanColuna col-aFazer"')[1].split('class="patTarefaKanbanColuna col-concluidas"')[0];
+  assert.match(aFazer, /patTarefaKanbanCartao patTarefaCor-neutra[\s\S]*?Atividade no prazo/);
   assert.match(html, /Subatividade concluída/);
   assert.match(html, /Subatividade pendente/);
   assert.match(html, /aria-label="Progresso de Subatividade concluída"[^>]*aria-valuenow="100"/);
   assert.match(html, /aria-label="Progresso de Subatividade pendente"[^>]*aria-valuenow="45"/);
   assert.match(html, /class="patTarefaKanbanSubItem"/);
+  assert.match(html, /patTarefaKanbanSubStatus">Em andamento · 25\/11\/2026<span class="patTarefaAtraso"> · Em atraso/);
   assert.doesNotMatch(html, /Editar atividade|Salvar atividade|Arrastar/);
   const css = readFileSync(join(process.cwd(), 'src/styles/global.css'), 'utf8');
   assert.match(css, /\.patTarefaKanbanCartao \{[^}]*border-radius: 6px/s);
   assert.match(css, /--pat-fundo-concluida: #EDF7F1/, 'concluídas em verde claro');
   assert.match(css, /--pat-fundo-atrasada: #FCEDEC/, 'atrasadas em vermelho claro');
-  assert.match(css, /--pat-fundo-no-prazo: var\(--superficie\)/, 'as demais em branco');
+  assert.match(css, /--pat-fundo-andamento: #FFF1CC/, 'em andamento em amarelo');
+  assert.match(css, /--pat-fundo-neutra: var\(--superficie\)/, 'as demais em branco');
   assert.match(css, /:root\[data-theme="dark"\] \.patTarefaKanban/);
   assert.match(css, /\.patTarefaKanbanSubItem \{[^}]*background: var\(--superficie\)/s);
 });

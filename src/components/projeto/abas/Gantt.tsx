@@ -37,7 +37,9 @@ export function Gantt(props: Props) {
   const setAbertos = props.aoAlternar || setAbertosLocal;
   /** atividade sob o mouse (ou com foco do teclado) e onde mostrar a janela */
   const [dica, setDica] = useState<{ a: Atividade; x: number; y: number } | null>(null);
-  const eventosDica = (a: Atividade) => ({
+  // a janela de dica só aparece com mouse: no toque ela ficaria presa na tela (o toque na linha abre a atividade)
+  const comMouse = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: hover)').matches;
+  const eventosDica = (a: Atividade) => (!comMouse ? {} : {
     onMouseEnter: (e: React.MouseEvent) => setDica({ a, x: e.clientX, y: e.clientY }),
     onMouseMove: (e: React.MouseEvent) => setDica({ a, x: e.clientX, y: e.clientY }),
     onMouseLeave: () => setDica(null),

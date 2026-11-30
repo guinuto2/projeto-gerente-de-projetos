@@ -1,4 +1,4 @@
-import { faltasFaturamento } from '../../lib/validacoes';
+import { faltasFaturamento, faltasParceiro } from '../../lib/validacoes';
 import type { Atividade, Dados, Fase, Gate, MembroEquipe, Nivel, NovoProjeto, Risco, SituacaoCadastro, Tecnico } from '../../types/models';
 import { gerentesParaCadastro, tecnicoPorNome } from '../../lib/pessoas';
 import { dia, diasUteis, diaUtil, diferencaDiasCorridos, linhas, somarDiasCorridos, somarDiasUteis, hojeIso } from '../../lib/datas';
@@ -86,7 +86,7 @@ export function validar(f: FormProjeto, d: Dados, _hoje: string): string[] {   /
   if (!f.nome.trim()) e.push('informe o nome');
   if (!f.cliente.trim()) e.push('informe o cliente');
   if (!f.modeloFaturamento) e.push('escolha o modelo de faturamento');
-  e.push(...faltasFaturamento(f));
+  e.push(...faltasFaturamento(f), ...faltasParceiro(f));
   if (!f.gerente.trim()) e.push('informe o GP');
   else if (!tecnicoPorNome(gerentesParaCadastro(d.tecnicos || []), f.gerente)) e.push('escolha um gerente ativo com função Gerente no Portal Tecnicos');
   if (!f.inicio || !f.termino) e.push('informe início e término');

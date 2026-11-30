@@ -4,6 +4,7 @@ import type { Atividade, Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
 import { useProjetosVisiveis } from '../../state/useProjetosVisiveis';
 import { usePapel } from '../../state/PapelContext';
+import { lancadaParaTecnico } from '../../lib/dependencias';
 import { desvio } from '../../lib/calculos';
 import { dm, somarDiasCorridos } from '../../lib/datas';
 import {
@@ -26,7 +27,7 @@ const quemTexto = (equipe: string) => {
  */
 export function CronogramasExecucaoPMO() {
   const { dados, hoje } = usePortal();
-  const { projetos } = useProjetosVisiveis();
+  const { projetos, identidade } = useProjetosVisiveis();
   const { papel } = usePapel();
   const ehTecnico = papel === 'Técnico';
   // O Técnico mantém a aba Tarefas; os demais podem abrir o cronograma e o painel da atividade.
@@ -37,20 +38,28 @@ export function CronogramasExecucaoPMO() {
 
   const emExecucao = useMemo(() => projetos
     .filter(p => p.situacaoCadastro === 'Ativo')
-    .map(p => ({ p, janela: janelaExecucao(dados.atividades[p.codigo] || [], hoje) }))
-    .filter((x): x is { p: Projeto; janela: NonNullable<ReturnType<typeof janelaExecucao>> } => !!x.janela && !x.janela.terminada)
-    .sort((a, b) => a.janela.inicio.localeCompare(b.janela.inicio)), [projetos, dados, hoje]);
+    .map(p => {
+      const todas = dados.atividades[p.codigo] || [];
+      // A equipe da atividade identifica empresas; o responsável identifica a pessoa.
+      // No piloto, a identidade não tem e-mail: recupera-o da equipe do projeto pelo nome.
+      const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      const email = norm(identidade.email || '') || (identidade.nome ? norm(p.equipe.find(m => norm(m.nome) === norm(identidade.nome))?.email || '') : '');
+      const atividades = ehTecnico ? todas.filter(a => !!email && norm(a.responsavel || '') === email && lancadaParaTecnico(a)) : todas;
+      return { p, atividades, janela: janelaExecucao(atividades, hoje, ehTecnico) };
+    })
+    .filter((x): x is { p: Projeto; atividades: Atividade[]; janela: NonNullable<ReturnType<typeof janelaExecucao>> } => !!x.janela && !x.janela.terminada)
+    .sort((a, b) => a.janela.inicio.localeCompare(b.janela.inicio)), [projetos, dados, hoje, ehTecnico, identidade.email, identidade.nome]);
   const visiveis = codigo ? emExecucao.filter(x => x.p.codigo === codigo) : emExecucao;
-  const fontes = visiveis.map(x => ({ codigo: x.p.codigo, atividades: dados.atividades[x.p.codigo] || [] }));
+  const fontes = visiveis.map(x => ({ codigo: x.p.codigo, atividades: x.atividades }));
 
   const inicioFaixa = segundaDaSemana(hoje);
   const diasFaixa = SEMANAS_FAIXA * 7;
   const semanasFaixa = Array.from({ length: SEMANAS_FAIXA }, (_, i) => somarDiasCorridos(inicioFaixa, 7 * i));
   const posHoje = posicao(hoje, inicioFaixa, diasFaixa);
   const fimFaixa = somarDiasCorridos(inicioFaixa, diasFaixa - 1);
-  const semanas = eventosDasSemanas(fontes, hoje, 2);
-  const atencao = pontosDeAtencao(fontes, hoje, 2);
-  const quem = quemExecutaPorSemana(fontes, hoje, 5);
+  const semanas = eventosDasSemanas(fontes, hoje, 2, ehTecnico);
+  const atencao = pontosDeAtencao(fontes, hoje, 2, ehTecnico);
+  const quem = quemExecutaPorSemana(fontes, hoje, 5, ehTecnico);
   const maxQuem = Math.max(1, ...quem.map(s => s.systech + s.outros));
   const hojeExtenso = new Date(`${hoje}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -58,8 +67,8 @@ export function CronogramasExecucaoPMO() {
     <main className="main cronExec">
       <div className="portfolioTopo">
         <div>
-          <h1 className="portfolioTitulo">Cronogramas da execução</h1>
-          <p className="portfolioApoio">Só a fase de execução, dos projetos disponíveis para o seu perfil. Hoje é {hojeExtenso}.</p>
+          <h1 className="portfolioTitulo">Cronogramas de execução</h1>
+          <p className="portfolioApoio">Hoje é {hojeExtenso}.</p>
         </div>
         <label className="ceFiltro">
           Projetos
@@ -70,7 +79,7 @@ export function CronogramasExecucaoPMO() {
         </label>
       </div>
 
-      {!emExecucao.length && <div className="card ceVazio">Nenhum projeto ativo com atividades de execução em aberto.</div>}
+      {!emExecucao.length && <div className="card ceVazio">{ehTecnico ? 'Nenhuma atividade de execução em aberto atribuída a você.' : 'Nenhum projeto ativo com atividades de execução em aberto.'}</div>}
 
       {emExecucao.length > 0 && <>
         {/* 1. uma faixa por projeto */}
@@ -92,7 +101,7 @@ export function CronogramasExecucaoPMO() {
                 <span className="ceSemanas">{semanasFaixa.map(s => <span key={s}>{diaMes(s)}</span>)}</span>
                 <span className="ceCelSituacao">Situação</span>
               </div>
-              {visiveis.map(({ p, janela: j }) => {
+              {visiveis.map(({ p, atividades, janela: j }) => {
                 const ini = posicao(j.inicio, inicioFaixa, diasFaixa);
                 const fim = posicao(somarDiasCorridos(j.termino, 1), inicioFaixa, diasFaixa);
                 // parte concluída: proporção das tarefas concluídas sobre o período inteiro da execução
@@ -130,7 +139,7 @@ export function CronogramasExecucaoPMO() {
                       {j.iniciada ? <>
                         <b>{j.concluidas} de {plural(j.total, 'atividade', 'atividades')}</b>
                         <span>{plural(j.previstasAteHoje, 'prevista', 'previstas')} até hoje</span>
-                        <span className={d > 0 ? 'ceAtraso' : 'ceOk'}>{d > 0 ? `+${plural(d, 'dia útil', 'dias úteis')}` : d < 0 ? `${plural(-d, 'dia útil', 'dias úteis')} adiantado` : 'no prazo'}</span>
+                        {!ehTecnico && <span className={d > 0 ? 'ceAtraso' : 'ceOk'}>{d > 0 ? `+${plural(d, 'dia útil', 'dias úteis')}` : d < 0 ? `${plural(-d, 'dia útil', 'dias úteis')} adiantado` : 'no prazo'}</span>}
                       </> : <>
                         <b>Não iniciada</b>
                         <span>começa em {dm(j.inicio)}</span>
@@ -140,7 +149,7 @@ export function CronogramasExecucaoPMO() {
                   {/* todas as atividades da execução que caem nas oito semanas */}
                   {/* aviso: atividades atrasadas que ficaram antes das oito semanas (não aparecem nas linhas abaixo) */}
                   {(() => {
-                    const atrasadas = atrasadasAntesDoPeriodo(dados.atividades[p.codigo] || [], inicioFaixa);
+                    const atrasadas = atrasadasAntesDoPeriodo(atividades, inicioFaixa, ehTecnico);
                     if (!atrasadas.length) return null;
                     return (
                       <div className="ceAvisoAtraso" role="note">
@@ -156,7 +165,7 @@ export function CronogramasExecucaoPMO() {
                       </div>
                     );
                   })()}
-                  {atividadesNoPeriodo(dados.atividades[p.codigo] || [], inicioFaixa, fimFaixa).map(a => {
+                  {atividadesNoPeriodo(atividades, inicioFaixa, fimFaixa, ehTecnico).map(a => {
                     const x0 = posicao(a.inicio, inicioFaixa, diasFaixa);
                     const x1 = posicao(somarDiasCorridos(a.termino, 1), inicioFaixa, diasFaixa);
                     const atrasada = aberta(a) && a.termino < hoje;

@@ -52,9 +52,11 @@ export function ProjetoPage() {
 
   const patrocinador = ehPatrocinador(papel);
   const abas: Aba[] = [
-    ...(patrocinador ? [{ id: 'tarefas', rotulo: 'Tarefas', contagem: (dados.atividades[p.codigo] || []).filter(a => !a.pai).length }] : []),
+    ...(patrocinador ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
     { id: 'cronograma', rotulo: papel === 'Técnico' ? 'Cronograma' : 'Ciclo de vida', contagem: macro(dados, p.codigo).length },
-    ...(papel === 'Técnico' ? [{ id: 'tarefas', rotulo: 'Tarefas', contagem: (dados.atividades[p.codigo] || []).filter(a => a.pai && a.lancada !== false && a.status !== 'Concluído' && a.status !== 'Cancelado').length }] : []),
+    // PMO: a mesma aba Tarefas dos patrocinadores (kanban por andamento e lista), depois do Ciclo de vida
+    ...(papel === 'PMO' ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
+    ...(papel === 'Técnico' ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
     { id: 'dashboard', rotulo: 'Dashboard' },
     { id: 'riscos', rotulo: 'Riscos', contagem: riscosAbertos(dados, p.codigo).length },
     { id: 'pendencias', rotulo: papel === 'Técnico' ? 'Decisões' : 'Pendências e decisões',
@@ -128,7 +130,7 @@ export function ProjetoPage() {
           {abaAtiva === 'cronograma' && <AbaCronograma projeto={p} faseSel={faseSel} limparFase={() => setFaseSel(null)} />}
           {abaAtiva === 'atividades' && <AtividadesCliente projeto={p} />}
           {abaAtiva === 'painel' && <DashboardCliente projeto={p} />}
-          {abaAtiva === 'tarefas' && (patrocinador ? <AbaTarefasPatrocinador projeto={p} /> : <ListaAtividadesTecnico projeto={p} />)}
+          {abaAtiva === 'tarefas' && (patrocinador || papel === 'PMO' ? <AbaTarefasPatrocinador projeto={p} /> : <ListaAtividadesTecnico projeto={p} />)}
           {abaAtiva === 'dashboard' && <AbaDashboard projeto={p} />}
           {abaAtiva === 'riscos' && <AbaRiscos projeto={p} />}
           {abaAtiva === 'pendencias' && (

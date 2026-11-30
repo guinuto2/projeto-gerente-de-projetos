@@ -75,7 +75,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .nav a { color: var(--lateralTxt); }
 .nav a.ativo { background: var(--lateralAtivo); box-shadow: none; color: #FFFFFF; }
 
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
   /* o conteúdo abre espaço para a barra (só depois do login, quando o cabeçalho existe) */
   #root:has(> .header) { padding-left: 240px; }
   .header {
@@ -143,14 +143,14 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 }
 
 /* ---------- celular: barra no topo (como antes), nas cores novas ---------- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header { border-bottom: 0; }
 }
 
 /* textos que só existem na barra lateral do computador */
 .rotuloLateral, .soLateral, .btnMenuTxt { display: none; }
 .navIco { display: inline-block; vertical-align: -3px; margin-right: 8px; }
-@media (min-width: 761px) { .nav a .navIco { margin-right: 0; } }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) { .nav a .navIco { margin-right: 0; } }
 
 /* ---------- portfólio no formato do protótipo ---------- */
 .portfolioTopo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -258,9 +258,9 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ptabela tr.ptLinha { cursor: pointer; }
 .ptabela tr.ptLinha > td { transition: background-color .15s ease; }
 .ptabela tr.ptLinha:hover > td,
-.ptabela tr.ptLinha:focus-within > td { background: #F6E8EA; }
+.ptabela tr.ptLinha:has(:focus-visible) > td { background: #F6E8EA; }
 :root[data-theme="dark"] .ptabela tr.ptLinha:hover > td,
-:root[data-theme="dark"] .ptabela tr.ptLinha:focus-within > td { background: #35272D; }
+:root[data-theme="dark"] .ptabela tr.ptLinha:has(:focus-visible) > td { background: #35272D; }
 @media (prefers-reduced-motion: reduce) {
   .ptabela tr.ptLinha > td { transition: none; }
 }
@@ -278,7 +278,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
     radial-gradient(ellipse 120% 35% at 0% 0%, rgba(90, 29, 34, .22), transparent 65%),
     linear-gradient(160deg, #111216 0%, #08090c 62%, #191013 100%);
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header {
     background-image:
       radial-gradient(ellipse 65% 140% at 90% 100%, rgba(126, 24, 28, .27), transparent 72%),
@@ -336,7 +336,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 /* Patrocinadores: o portfólio conserva a tabela no desktop e usa cartões legíveis
    no celular. Nenhuma regra abaixo afeta a tabela ou o resumo do PMO. */
 .ptabelaPatrocinador .ptMetaMobile { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .main.portfolioPatrocinador {
     padding: 16px 14px calc(36px + env(safe-area-inset-bottom, 0px));
     gap: 16px;
@@ -468,7 +468,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .ptabelaPatrocinador .ptProgressoTrilha { min-width: 0; flex-basis: auto; height: 12px; }
   .ptabelaPatrocinador .ptProgressoValor { font-size: 16px; }
   .ptabelaPatrocinador tr.ptLinha:hover,
-  .ptabelaPatrocinador tr.ptLinha:focus-within { border-color: var(--vinhoBorda); }
+  .ptabelaPatrocinador tr.ptLinha:has(:focus-visible) { border-color: var(--vinhoBorda); }
 }
 
 /* ---------- cronogramas (Gantt) em todo o site: retos, como a página Cronogramas do PMO ---------- */
@@ -487,3 +487,146 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .legenda i.pt, .ceLegFeito, .ceLegFazer, .ceLegAtrasada, .ceLegSystech, .ceLegOutros { border-radius: 2px; }
 .ceLegMarco { border-radius: 1px; }
 .ceQuemBarra { border-radius: 2px; overflow: hidden; }
+
+/* =====================================================================
+ * Celular (em pé, ou deitado com tela baixa e toque)
+ * ===================================================================== */
+/* deitado: respeita o recorte da câmera nas laterais */
+@media (max-height: 560px) and (pointer: coarse) {
+  #root { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
+
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  /* ---- ciclo de vida: uma fase por linha, com o gate entre elas ---- */
+  .ciclo { padding: 16px; }
+  .trilhaF { flex-direction: column; align-items: stretch; gap: 0; padding-top: 0; }
+  .fcol, .fcol.bloco { flex: none; width: 100%; flex-direction: column; align-items: stretch; position: static; }
+  .fbtn { width: 100%; min-height: 0; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; row-gap: 2px; }
+  .fbtn .n { grid-column: 1; grid-row: 1; font-size: 15px; }
+  .fbtn .e { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
+  .fbtn .fprog { grid-column: 1 / -1; }
+  .gcol { width: 100%; padding: 6px 0; justify-content: center; }
+  .los.g { width: 26px; height: 26px; }
+  .los.g span { font-size: 11px; }
+  .rotBloco { position: static; padding: 2px 2px 6px; white-space: normal; }
+  .blocoFases { flex-direction: column; gap: 6px; }
+  .gateBox { flex-wrap: wrap; }
+
+  /* ---- cronograma (Gantt): nome em cima e a barra embaixo, na largura toda ---- */
+  .gwrap { overflow-x: visible; }
+  .gantt { min-width: 0; }
+  .grow { grid-template-columns: minmax(0, 1fr); }
+  .gcel { padding: 9px 12px 0; flex-wrap: wrap; row-gap: 4px; }
+  .gnome { flex: 1 1 60%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+  .gtl { min-height: 26px; margin: 4px 12px 9px; border-left: 0; }
+  .gbar { top: 6px; height: 10px; }
+  .gbase { top: 19px; }
+  .gmarco { top: 4px; width: 12px; height: 12px; }
+  .ghead .gcel { display: none; }
+  .ghead .gtl { min-height: 30px; margin: 0 12px; }
+  .ghead .gsemL:nth-child(even) { visibility: hidden; }
+  .gfase .gtl { display: none; }
+  .gfase .gcel { padding-bottom: 9px; }
+
+  /* ---- página Cronogramas do PMO: projeto/atividade em cima, faixa embaixo ---- */
+  .ceGrade { min-width: 0; }
+  .ceLinha { grid-template-columns: minmax(0, 1fr); }
+  .ceCab > span:first-child, .ceCab > .ceCelSituacao { display: none; }
+  .ceSemanas { margin: 0 14px; }
+  .ceSemanas span { padding: 8px 2px; font-size: 11px; border-left-color: transparent; }
+  .ceSemanas span:nth-child(even) { color: transparent; }
+  .ceCelProjeto { padding: 12px 14px 2px; }
+  .ceProjeto .ceTrilho { height: 68px; margin: 0 14px; }
+  .ceCelSituacao { text-align: left; flex-direction: row; flex-wrap: wrap; gap: 2px 12px; padding: 0 14px 12px; }
+  .ceAtvNome { padding: 10px 14px 2px !important; }
+  .ceAtv.sub .ceAtvNome { padding-left: 28px !important; }
+  .ceTrilhoAtv { height: 26px; margin: 0 14px; }
+  .ceBarraAtv { top: 8px; }
+  .ceMarcoAtv { top: 7px; }
+  .ceAtvSit { padding: 0 14px 10px !important; }
+  .ceAvisoAtraso { padding-left: 14px; padding-right: 14px; }
+}
+
+/* ciclo de vida no celular também nas páginas de projeto do PMO e dos patrocinadores
+   (substitui a trilha horizontal com rolagem, que escondia as fases à direita) */
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .projetoPatrocinador .ciclo .trilhaF,
+  .projetoPmo .ciclo .trilhaF { flex-direction: column; overflow-x: visible; padding-top: 0; padding-bottom: 0; }
+  .projetoPatrocinador .ciclo .fcol, .projetoPmo .ciclo .fcol,
+  .projetoPatrocinador .ciclo .fcol.bloco, .projetoPmo .ciclo .fcol.bloco { flex: none; width: 100%; }
+  .projetoPatrocinador .ciclo .fcol:not(.bloco) .fbtn, .projetoPmo .ciclo .fcol:not(.bloco) .fbtn,
+  .projetoPatrocinador .ciclo .blocoFases .fbtn, .projetoPmo .ciclo .blocoFases .fbtn { width: 100%; }
+  .projetoPatrocinador .ciclo .trilhaF .fbtn,
+  .projetoPmo .ciclo .trilhaF .fbtn { height: auto; min-height: 0; padding: 9px 12px; }
+  .projetoPatrocinador .ciclo .blocoFases,
+  .projetoPmo .ciclo .blocoFases { flex-direction: column; }
+  .projetoPatrocinador .ciclo .rotBloco,
+  .projetoPmo .ciclo .rotBloco { position: static; padding: 2px 2px 6px; }
+  .projetoPatrocinador .ciclo .gcol,
+  .projetoPmo .ciclo .gcol { width: 100%; }
+  /* no bloco em paralelo, cada fase com a altura do próprio conteúdo (em coluna, "flex: 1 1 0" as espremia) */
+  .blocoFases .fbtn,
+  .projetoPatrocinador .ciclo .blocoFases .fbtn, .projetoPmo .ciclo .blocoFases .fbtn { flex: none; }
+  .fcol.bloco .blocoIn { width: 100%; }
+  /* o último rótulo do eixo de datas não passa da borda */
+  .ghead .gtl { overflow: hidden; }
+}
+
+/* ---------- filtros: abas no computador; no celular, botão "Filtrar" que abre a janela de opções ---------- */
+.chipsBotao { display: none; }
+.chipsJanela {
+  position: fixed; z-index: 41; left: 0; right: 0; bottom: 0;
+  max-height: min(75vh, 75dvh); overflow-y: auto; box-sizing: border-box;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--superficie); border-top: 1px solid var(--borda); border-radius: 10px 10px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+}
+.chipsJanelaTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chipsJanelaTopo .h3 { margin: 0; }
+.chipsJanelaOpcoes { display: flex; flex-direction: column; }
+.chipsOpcao {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px; padding: 0 6px;
+  border: 0; border-bottom: 1px solid var(--borda2); background: transparent; color: var(--texto);
+  font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.chipsOpcao:last-child { border-bottom: 0; }
+.chipsOpcao[aria-pressed="true"] { color: var(--vinho); font-weight: 700; }
+:root[data-theme="dark"] .chipsOpcao[aria-pressed="true"] { color: #E58A93; }
+.chipsOpcao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .chips { display: none; }
+  .chipsBotao {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 14px; box-sizing: border-box;
+    border: 1px solid var(--campo); border-radius: 6px; background: var(--superficie); color: var(--texto);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .chipsBotaoTexto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chipsBotao.comFiltro { border-color: var(--vinho); color: var(--vinho); }
+  :root[data-theme="dark"] .chipsBotao.comFiltro { color: #E58A93; }
+  .portfolioBarra .chipsBotao { margin-bottom: 8px; }
+}
+
+/* ---------- abas do projeto (Ciclo de vida, Dashboard, Riscos…): faixa com setas quando não cabe ---------- */
+.abasCaixa { display: flex; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--borda); padding-right: 16px; }
+.abasTrilho { position: relative; flex: 1 1 auto; min-width: 0; }
+.abasCaixa .abas { border-bottom: 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 40px; overscroll-behavior-x: contain; }
+.abasCaixa .abas::-webkit-scrollbar { display: none; }
+.abasCaixa .aba { scroll-snap-align: center; }
+.aba .cnt { background: transparent; border-radius: 0; padding: 0; margin-left: 6px; font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--suave); }
+.aba.on .cnt { color: var(--texto); }
+.abasSeta {
+  position: absolute; top: 0; bottom: 0; z-index: 2; width: 44px; padding: 0;
+  display: none; align-items: center; border: 0; color: var(--texto); cursor: pointer;
+}
+.abasSeta.esquerda { left: 0; justify-content: flex-start; padding-left: 8px; background: linear-gradient(to right, var(--superficie) 55%, transparent); }
+.abasSeta.direita { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(to left, var(--superficie) 55%, transparent); }
+.maisEsquerda .abasSeta.esquerda, .maisDireita .abasSeta.direita { display: flex; }
+.abasSeta:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.abasCaixa > .abasDireita { margin-left: 0; padding-left: 0; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .abasCaixa { flex-wrap: wrap; padding-right: 0; }
+  .abasCaixa .abas { padding: 0 8px; }
+  .abasCaixa .aba { padding: 13px 10px 11px; }
+  /* "Exportar cronograma" numa linha própria, fora da faixa que rola */
+  .abasCaixa > .abasDireita { width: 100%; padding: 10px 16px; border-top: 1px solid var(--borda2); }
+}
