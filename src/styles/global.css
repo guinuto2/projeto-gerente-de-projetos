@@ -1428,7 +1428,8 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .ceLegenda { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--suave); }
 .ceLegenda span { display: inline-flex; align-items: center; gap: 6px; }
 .ceLegenda i { display: inline-block; }
-.ceLegFeito { width: 18px; height: 8px; background: var(--texto); }
+.ceLegFeito { width: 18px; height: 8px; background: var(--g-concluido); }
+.ceLegAndamento { width: 18px; height: 8px; background: var(--g-emcurso); border-radius: 2px; }
 .ceLegFazer { width: 18px; height: 8px; background: var(--campo); }
 .ceLegMarco { width: 10px; height: 10px; background: var(--vinho); transform: rotate(45deg); }
 .ceLegHoje { width: 2px; height: 14px; background: var(--vinho); }
@@ -1452,7 +1453,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .ceMeta { font-size: 12px; color: var(--suave); margin-top: 2px; }
 .ceTrilho { position: relative; height: 88px; background-image: linear-gradient(to right, var(--borda2) 1px, transparent 1px); background-size: 12.5% 100%; }
 .ceBarra { position: absolute; top: 32px; height: 12px; background: var(--campo); }
-.ceBarra.feito { background: var(--texto); }
+.ceBarra.feito { background: var(--g-concluido); }
 .ceNota { position: absolute; top: 50px; padding-left: 4px; font-size: 11.5px; color: var(--suave); white-space: nowrap; }
 .ceMarco { position: absolute; top: 32px; width: 12px; height: 12px; margin-left: -6px; background: var(--vinho); transform: rotate(45deg); }
 .ceMarcoData { position: absolute; top: 50px; margin-left: -14px; font-size: 11.5px; color: var(--medio); white-space: nowrap; }
@@ -1511,9 +1512,11 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .ceAtvTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ceTrilhoAtv { height: 46px; }
 .ceBarraAtv { position: absolute; top: 18px; height: 10px; background: var(--campo); overflow: hidden; }
-.ceBarraAtv.concluida { background: var(--texto); }
+.ceBarraAtv.concluida { background: var(--g-concluido); }
+.ceBarraAtv.emAndamento { background: var(--g-emcursoFundo); box-shadow: inset 0 0 0 1px var(--g-emcurso); }
 .ceBarraAtv.atrasada { background: #F3C6BF; }
-.ceBarraFeita { display: block; height: 10px; background: var(--texto); }
+.ceBarraFeita { display: block; height: 10px; background: var(--g-emcurso); }
+.ceBarraAtv.concluida .ceBarraFeita { background: var(--g-concluido); }
 .ceBarraAtv.atrasada .ceBarraFeita { background: #B42318; }
 .ceMarcoAtv { top: 17px; }
 .ceAtvSit { padding: 6px 18px !important; font-size: 12.5px !important; line-height: 1.35 !important; }

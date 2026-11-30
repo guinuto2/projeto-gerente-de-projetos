@@ -88,6 +88,7 @@ export function CronogramasExecucaoPMO() {
             <h2 id="ce-janelas" className="h3">Janelas de execução, próximas oito semanas</h2>
             <div className="ceLegenda">
               <span><i className="ceLegFeito" aria-hidden="true" />Concluído</span>
+              <span><i className="ceLegAndamento" aria-hidden="true" />Em execução</span>
               <span><i className="ceLegFazer" aria-hidden="true" />A fazer</span>
               <span><i className="ceLegAtrasada" aria-hidden="true" />Atrasada</span>
               <span><i className="ceLegMarco" aria-hidden="true" />Marco</span>
@@ -175,7 +176,7 @@ export function CronogramasExecucaoPMO() {
                       <Link key={a.codigo} className={`ceLinha ceAtv ${a.pai ? 'sub' : ''}`} to={linkAtividade(p.codigo, a.codigo)} title={tituloAtividade(p.codigo, a)}>
                         <span className="ceCelProjeto ceAtvNome"><span className="ceAtvCod">{a.codigo}</span><span className="ceAtvTxt">{a.nome}</span></span>
                         <span className="ceTrilho ceTrilhoAtv">
-                          <span className={`ceBarraAtv ${atrasada ? 'atrasada' : ''} ${a.status === 'Concluído' ? 'concluida' : ''}`} style={{ left: `${x0}%`, width: `${Math.max(0.6, x1 - x0)}%` }}>
+                          <span className={`ceBarraAtv ${atrasada ? 'atrasada' : ''} ${a.status === 'Concluído' ? 'concluida' : a.status === 'Em andamento' && !atrasada ? 'emAndamento' : ''}`} style={{ left: `${x0}%`, width: `${Math.max(0.6, x1 - x0)}%` }}>
                             {pct > 0 && <span className="ceBarraFeita" style={{ width: `${pct}%` }} />}
                           </span>
                           {a.marco && <span className="ceMarco ceMarcoAtv" style={{ left: `${posicao(a.termino, inicioFaixa, diasFaixa)}%` }} />}
