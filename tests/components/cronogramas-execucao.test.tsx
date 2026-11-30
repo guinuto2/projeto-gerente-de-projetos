@@ -163,6 +163,66 @@ test('Atualizar status do PMO não tem mais o kanban: só a lista (o kanban fica
   }
 });
 
+test('Atualizar status renderiza slider de subatividade apenas para Técnico e respeita o Gate e conclusão', () => {
+  const React = require('react') as typeof import('react');
+  const useStateOriginal = React.useState;
+  const atividadesOriginais = dados.atividades[projeto.codigo];
+  const fasesOriginais = projeto.fases;
+  const papelOriginal = papelAtual;
+  const podeOriginal = podeAtualizar;
+  const projetosOriginais = projetosDisponiveis;
+  dados.atividades[projeto.codigo] = [atividadeTeste({
+    codigo: '3.0.1', pai: '3.0', nome: 'Subatividade com progresso', responsavel: 'tecnico@example.com',
+    lancada: true, status: 'Em andamento', percentual: 35, inicio: '2026-11-25', termino: '2026-12-05',
+  })];
+  projetosDisponiveis = [projeto];
+  podeAtualizar = true;
+  projeto.fases = [...fasesOriginais, { fase: 'Planejamento', gate: 'G2', nome: 'G2', situacao: 'Aprovado', data: '2026-11-24', info: 'Interno' }];
+  const renderEditar = (concluir = false) => {
+    let contador = 0;
+    // Abre o formulário no SSR, sem alterar os demais estados ou acessar a fonte de dados.
+    (React as { useState: typeof React.useState }).useState = ((inicial: unknown) => {
+      const [v, set] = useStateOriginal(inicial as never);
+      contador++;
+      if (contador === 8) return [true, set]; // editando
+      if (contador === 11 && concluir) return [{ ...(v as object), status: 'Concluído' }, set]; // formulário
+      return [v, set];
+    }) as typeof React.useState;
+    try { return renderToStaticMarkup(<MemoryRouter><AtualizacaoPage /></MemoryRouter>); }
+    finally { (React as { useState: typeof React.useState }).useState = useStateOriginal; }
+  };
+  try {
+    papelAtual = 'Técnico';
+    const html = renderEditar();
+    const slider = html.match(/<input[^>]*type="range"[^>]*>/)?.[0];
+    assert.ok(slider, 'a barra deve aparecer no formulário real do Técnico');
+    assert.match(slider, /max="99"/);
+    assert.match(slider, /value="35"/);
+    assert.doesNotMatch(slider, /disabled/);
+    assert.match(html, /<strong>35%<\/strong>/);
+    const concluida = renderEditar(true).match(/<input[^>]*type="range"[^>]*>/)?.[0];
+    assert.ok(concluida);
+    assert.match(concluida, /value="100"/);
+    assert.match(concluida, /disabled/);
+    papelAtual = 'PMO';
+    const pmo = renderEditar();
+    assert.doesNotMatch(pmo, /type="range"/);
+    assert.match(pmo, /Atualizada unicamente pelo técnico/);
+    assert.match(pmo, /<input[^>]*type="number"[^>]*disabled[^>]*value="35"/);
+    papelAtual = 'Técnico';
+    projeto.fases = [...fasesOriginais, { fase: 'Planejamento', gate: 'G2', nome: 'G2', situacao: 'Pendente', data: '', info: 'Interno' }];
+    const bloqueado = renderEditar().match(/<input[^>]*type="range"[^>]*>/)?.[0];
+    assert.ok(bloqueado);
+    assert.match(bloqueado, /disabled/);
+  } finally {
+    dados.atividades[projeto.codigo] = atividadesOriginais;
+    projeto.fases = fasesOriginais;
+    papelAtual = papelOriginal;
+    podeAtualizar = podeOriginal;
+    projetosDisponiveis = projetosOriginais;
+  }
+});
+
 for (const perfil of ['PMO', 'Cliente', 'Patrocinador Geral'] as const) {
   test(`ciclo de vida do projeto: sem fase escolhida mostra todas as fases para ${perfil}`, () => {
     papelAtual = perfil;
