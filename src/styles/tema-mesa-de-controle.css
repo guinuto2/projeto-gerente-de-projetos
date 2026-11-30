@@ -76,6 +76,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .nav a.ativo { background: var(--lateralAtivo); box-shadow: none; color: #FFFFFF; }
 
 @media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
   /* o conteúdo abre espaço para a barra (só depois do login, quando o cabeçalho existe) */
   #root:has(> .header) { padding-left: 240px; }
   .header {
@@ -144,12 +145,14 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- celular: barra no topo (como antes), nas cores novas ---------- */
 @media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header { border-bottom: 0; }
 }
 
 /* textos que só existem na barra lateral do computador */
 .rotuloLateral, .soLateral, .btnMenuTxt { display: none; }
 .navIco { display: inline-block; vertical-align: -3px; margin-right: 8px; }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) { .nav a .navIco { margin-right: 0; } }
 @media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) { .nav a .navIco { margin-right: 0; } }
 
 /* ---------- portfólio no formato do protótipo ---------- */
@@ -259,7 +262,9 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ptabela tr.ptLinha > td { transition: background-color .15s ease; }
 .ptabela tr.ptLinha:hover > td,
 .ptabela tr.ptLinha:has(:focus-visible) > td { background: #F6E8EA; }
+.ptabela tr.ptLinha:has(:focus-visible) > td { background: #F6E8EA; }
 :root[data-theme="dark"] .ptabela tr.ptLinha:hover > td,
+:root[data-theme="dark"] .ptabela tr.ptLinha:has(:focus-visible) > td { background: #35272D; }
 :root[data-theme="dark"] .ptabela tr.ptLinha:has(:focus-visible) > td { background: #35272D; }
 @media (prefers-reduced-motion: reduce) {
   .ptabela tr.ptLinha > td { transition: none; }
@@ -278,6 +283,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
     radial-gradient(ellipse 120% 35% at 0% 0%, rgba(90, 29, 34, .22), transparent 65%),
     linear-gradient(160deg, #111216 0%, #08090c 62%, #191013 100%);
 }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
 @media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header {
     background-image:
@@ -336,6 +342,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 /* Patrocinadores: o portfólio conserva a tabela no desktop e usa cartões legíveis
    no celular. Nenhuma regra abaixo afeta a tabela ou o resumo do PMO. */
 .ptabelaPatrocinador .ptMetaMobile { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
 @media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .main.portfolioPatrocinador {
     padding: 16px 14px calc(36px + env(safe-area-inset-bottom, 0px));
@@ -468,6 +475,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .ptabelaPatrocinador .ptProgressoTrilha { min-width: 0; flex-basis: auto; height: 12px; }
   .ptabelaPatrocinador .ptProgressoValor { font-size: 16px; }
   .ptabelaPatrocinador tr.ptLinha:hover,
+  .ptabelaPatrocinador tr.ptLinha:has(:focus-visible) { border-color: var(--vinhoBorda); }
   .ptabelaPatrocinador tr.ptLinha:has(:focus-visible) { border-color: var(--vinhoBorda); }
 }
 
