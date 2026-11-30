@@ -14,7 +14,7 @@ import { Confirmacao } from '../../ui/Confirmacao';
 import { VisaoAtividade } from './VisaoAtividade';
 import { Mensagem } from '../../ui/Mensagem';
 import { diasUteis } from '../../../lib/datas';
-import { avisoFimDeSemana, avisoHorasPlanejadas, avisoSobrecarga, tarefasNoPeriodo } from '../../../lib/validacoes';
+import { avisoFimDeSemana, avisoHorasPlanejadas, avisoSobrecarga, bloqueioFaseAtividade, tarefasNoPeriodo } from '../../../lib/validacoes';
 import { candidatas } from '../../../lib/dependencias';
 import { percentualPrincipal } from '../../../lib/calculos';
 import { AcompanhamentoAtividade } from '../AcompanhamentoAtividade';
@@ -60,7 +60,6 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     fase: (existente?.fase || principalInicial?.fase || faseInicial || 'Iniciação') as Fase,
     equipe: existente?.equipe || 'Systech',
     status: (existente?.status || 'Planejado') as StatusAtividade,
-    percentual: String(existente?.percentual ?? 0),
     inicio: existente?.inicio || principalInicial?.inicio || '',
     termino: existente?.termino || principalInicial?.termino || '',
     marco: existente?.marco || false,
@@ -76,6 +75,8 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     /** nova subatividade: já lançar para o técnico? (padrão: não — o PMO lança depois) */
     lancar: false
   });
+  const paiDaFase = f.pai ? lista.find(a => a.codigo === f.pai) : undefined;
+  const bloqueioFase = bloqueioFaseAtividade(projeto, f.fase) || (paiDaFase ? bloqueioFaseAtividade(projeto, paiDaFase.fase) : '');
   // A mesma condição utilizada pela validação de status para exigir a causa do atraso.
   const exigeCausaAtraso = !nova && f.status !== 'Concluído' && f.status !== 'Cancelado' && !!f.termino && f.termino < hoje;
   // outras tarefas abertas do mesmo técnico no período (todos os projetos)
@@ -138,9 +139,11 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     const br = (s: string) => s.split('-').reverse().join('/');
     if (reuniao.ativa && (reuniao.data || f.inicio) < hoje) { setErro(`A reunião não pode ser marcada antes de hoje (${br(hoje)}).`); return; }
     setSalvando(true); setErro('');
-    const pct = f.status === 'Concluído' ? 100 : Math.max(0, Math.min(100, Number(f.percentual) || 0));
+    const pct = f.status === 'Concluído' ? 100 : existente?.percentual ?? 0;
     const campos = {
-      nome: f.nome.trim(), fase: f.fase, equipe: f.equipe.trim() || 'Systech', status: f.status, percentual: pct,
+      nome: f.nome.trim(), fase: f.fase, equipe: f.equipe.trim() || 'Systech', status: f.status,
+      // Não regrava o percentual registrado pelo técnico ao editar outros campos.
+      ...(!existente?.pai || f.status === 'Concluído' ? { percentual: pct } : {}),
       inicio: f.inicio, termino: f.termino, marco: f.marco, descricao: f.descricao.trim(), observacao: f.observacao.trim(), causaAtraso: f.causaAtraso.trim(),
       responsavel: f.responsavel, predecessoras: f.predecessoras,
       horasPlanejadas: f.horasPlanejadas === '' ? undefined : Math.max(0, Number(f.horasPlanejadas) || 0),
@@ -160,7 +163,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
       let atv: Atividade;
       if (nova) {
         atv = await criarAtividade(projeto.codigo, {
-          ...campos, codigo: f.codigo.trim(), pai: f.pai, duracao: 0,
+          ...campos, percentual: pct, codigo: f.codigo.trim(), pai: f.pai, duracao: 0,
           ...(f.pai ? { lancada: f.lancar } : {}),
           // nova atividade entra com a baseline igual ao previsto
           baselineInicio: f.inicio, baselineTermino: f.termino
@@ -246,6 +249,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
       subtitulo={nova ? `${projeto.codigo} · cronograma` : `${projeto.codigo} · ${existente.fase} · ${existente.equipe}${existente.duracao ? ` · ${existente.duracao} dias úteis` : ''}`}
       rotuloSalvar={nova ? 'Incluir atividade' : 'Salvar'}
       acoes={!nova && estrutura && <button type="button" className="btn perigo" disabled={salvando} onClick={excluir}>Excluir</button>}>
+      {bloqueioFase && <Mensagem tipo="info">{bloqueioFase} Você ainda pode planejar a atividade.</Mensagem>}
       {!estrutura && <div className="msg info">Perfil {papel}: você atualiza status, % concluído e observação. Datas e escopo da atividade são definidos pelo PMO.</div>}
       <div className="fg2">
         <label className="campo">Código
@@ -304,7 +308,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
             </label>
           : <label className="campo">Status
               <select className="ctl" value={f.status} onChange={e => { const st = e.target.value as StatusAtividade;
-                setF(s => ({ ...s, status: st, dataReal: st === 'Concluído' && !s.dataReal ? (s.termino && s.termino < hoje ? s.termino : hoje) : s.dataReal })); }}>{STATUS_ATIVIDADE.map(s => <option key={s}>{s}</option>)}</select>
+                setF(s => ({ ...s, status: st, dataReal: st === 'Concluído' && !s.dataReal ? (s.termino && s.termino < hoje ? s.termino : hoje) : s.dataReal })); }}>{STATUS_ATIVIDADE.map(s => <option key={s} disabled={!!bloqueioFase && (s === 'Em andamento' || s === 'Concluído') && s !== existente?.status}>{s}</option>)}</select>
             </label>}
         <label className="campo">Início previsto *<input className="ctl" type="date" value={f.inicio} onChange={muda('inicio')} disabled={!estrutura} />{estrutura && avisoFimDeSemana(f.inicio) && <span className="dica fds">Atenção: {avisoFimDeSemana(f.inicio)}.</span>}</label>
         <label className="campo">Término previsto *<input className="ctl" type="date" min={f.inicio || undefined} value={f.termino} onChange={muda('termino')} disabled={!estrutura} />{estrutura && avisoFimDeSemana(f.termino) && <span className="dica fds">Atenção: {avisoFimDeSemana(f.termino)}.</span>}</label>
@@ -319,7 +323,9 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
           </label>
         )}
         {!nova && (existente?.pai
-          ? <label className="campo">% concluído<input className="ctl" type="number" min={0} max={100} value={f.percentual} onChange={muda('percentual')} /></label>
+          ? <label className="campo">% concluído<input className="ctl" type="number" disabled value={f.status === 'Concluído' ? 100 : existente.percentual} />
+              <span className="dica">Atualizada unicamente pelo técnico</span>
+            </label>
           : <label className="campo">% concluído
               <input className="ctl" type="number" disabled value={percentualPrincipal(existente!, filhos, f.status)} />
               <span className="dica">{filhos.filter(x => x.status !== 'Cancelado').length
@@ -328,11 +334,11 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
             </label>)}
         {!nova && pode('atualizarAtividade') && !encerrado && <>
           <label className="campo">Data real de conclusão{f.status === 'Concluído' ? ' *' : ''}
-            <input className={`ctl ${f.status === 'Concluído' && !f.dataReal ? 'vazioObrig' : ''}`} type="date" max={hoje} value={f.dataReal} onChange={e => setF(s => ({ ...s, dataReal: e.target.value }))} />
+            <input className={`ctl ${f.status === 'Concluído' && !f.dataReal ? 'vazioObrig' : ''}`} type="date" max={hoje} disabled={!!bloqueioFase} value={f.dataReal} onChange={e => setF(s => ({ ...s, dataReal: e.target.value }))} />
             {f.status !== 'Concluído' && <span className="dica">Preencha quando a atividade for concluída.</span>}
           </label>
           <label className="campo">Horas realizadas{f.status === 'Concluído' && !filhos.some(x => x.status !== 'Cancelado') ? ' *' : ''}
-            <input className={`ctl ${f.status === 'Concluído' && !filhos.some(x => x.status !== 'Cancelado') && !(Number(f.horas) > 0) ? 'vazioObrig' : ''}`} type="number" min={0} step={0.5} placeholder="0" value={f.horas} onChange={e => setF(s => ({ ...s, horas: e.target.value }))} />
+            <input className={`ctl ${f.status === 'Concluído' && !filhos.some(x => x.status !== 'Cancelado') && !(Number(f.horas) > 0) ? 'vazioObrig' : ''}`} type="number" min={0} step={0.5} placeholder="0" disabled={!!bloqueioFase} value={f.horas} onChange={e => setF(s => ({ ...s, horas: e.target.value }))} />
             {Number(f.horasPlanejadas) > 0 && <span className="dica">Planejadas: {f.horasPlanejadas} h.</span>}
           </label>
         </>}

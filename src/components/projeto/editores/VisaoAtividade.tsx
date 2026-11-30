@@ -1,6 +1,8 @@
 import type { Atividade, Projeto } from '../../../types/models';
 import { SELO_STATUS } from '../../../lib/constantes';
 import { dia, diasUteis, dma } from '../../../lib/datas';
+import { bloqueioFaseAtividade } from '../../../lib/validacoes';
+import { Mensagem } from '../../ui/Mensagem';
 import { Selo } from '../../ui/Selo';
 
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -9,6 +11,8 @@ const comDia = (s?: string) => { const d = s ? dia(s) : null; return d ? `${dma(
 /** Informações da atividade, só para leitura (patrocinador; PMO e técnico antes de liberar a edição). */
 export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamento = false }: { projeto: Projeto; a: Atividade; filhos: Atividade[]; lista?: Atividade[]; mostrarLancamento?: boolean }) {
   const preReqs = (a.predecessoras || []).map(c => lista.find(x => x.codigo === c)).filter((x): x is Atividade => !!x);
+  const pai = a.pai ? lista.find(x => x.codigo === a.pai) : undefined;
+  const bloqueioFase = bloqueioFaseAtividade(projeto, a.fase) || (pai ? bloqueioFaseAtividade(projeto, pai.fase) : '');
   const faltam = preReqs.filter(x => x.status !== 'Concluído');
   const resp = a.responsavel ? projeto.equipe.find(m => m.email.toLowerCase() === a.responsavel!.toLowerCase())?.nome || a.responsavel : '';
   const mudou = a.baselineInicio && (a.baselineInicio !== a.inicio || a.baselineTermino !== a.termino);
@@ -25,6 +29,7 @@ export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamen
         {a.pai && a.lancada === false && <span className="stp tagAviso">Não lançada para o técnico</span>}
         {faltam.length > 0 && a.status !== 'Concluído' && <span className="stp tagErro">Aguarda pré-requisito</span>}
       </div>
+      {bloqueioFase && <Mensagem tipo="info">{bloqueioFase}</Mensagem>}
       <div className="barraProg"><i style={{ width: `${Math.min(100, a.percentual)}%` }} /></div>
       <div className="visaoGrade">
         {linha('Fase', a.fase)}

@@ -1,4 +1,7 @@
-import type { Atividade, Dados, Pendencia, Projeto, Risco } from '../types/models';
+import type { Atividade, Dados, Fase, Pendencia, Projeto, Risco } from '../types/models';
+import { FASES } from './constantes';
+import { gatesFaltantes } from './gates';
+import { iniciaria } from './dependencias';
 
 /**
  * Validações do portal, num lugar só (valem para Atualizar status, painel da atividade e criação de tarefas).
@@ -9,6 +12,49 @@ const br = (iso?: string) => (iso ? iso.split('-').reverse().join('/') : '');
 const aberta = (a: Atividade) => a.status !== 'Concluído' && a.status !== 'Cancelado';
 /** campos que caracterizam uma atualização de status */
 export const CAMPOS_STATUS = ['status', 'percentual', 'dataReal', 'horasRealizadas', 'impedimento', 'causaAtraso'] as const;
+
+/** Fase liberada pelo ciclo oficial; monitoramento e encerramento são paralelos após G3. */
+export function bloqueioFaseAtividade(p: Projeto, fase: Fase): string {
+  const posicao = (f: Fase) => FASES.indexOf(f === 'Encerramento' ? 'Monitoramento' : f);
+  const alvo = posicao(fase);
+  if (alvo <= 0 || p.situacaoCadastro === 'Encerrado') return '';
+  const gates = [...p.fases, ...gatesFaltantes(p)];
+  const necessarios = ['G1', 'G2', 'G3'].slice(0, alvo);
+  const pendentes = necessarios.filter(g => !gates.some(x => x.gate === g && x.situacao === 'Aprovado') || gates.some(x => x.gate === g && x.situacao !== 'Aprovado'));
+  if (pendentes.length || posicao(p.fase) < alvo) {
+    const gate = necessarios[necessarios.length - 1];
+    return `A fase ${fase} só é liberada após a aprovação do ${gate}${pendentes.length > 1 ? ` (gates pendentes: ${pendentes.join(', ')})` : ''}. Fase atual: ${p.fase}.`;
+  }
+  return '';
+}
+
+/** Permite planejar e corrigir dados; impede iniciar, concluir ou registrar progresso numa fase futura. */
+export function conferirLiberacaoAtividade(p: Projeto, antes: Atividade | undefined, depois: Atividade, lista: Atividade[] = []): string[] {
+  const pai = depois.pai ? lista.find(a => a.codigo === depois.pai) : undefined;
+  const bloqueio = bloqueioFaseAtividade(p, depois.fase) || (pai ? bloqueioFaseAtividade(p, pai.fase) : '');
+  if (!bloqueio) return [];
+  const mudouFase = !antes || antes.fase !== depois.fase || antes.pai !== depois.pai;
+  const iniciou = iniciaria(depois.status, depois.percentual);
+  const registrou = (depois.status !== antes?.status && iniciaria(depois.status, 0))
+    || depois.percentual > (antes?.percentual ?? 0)
+    || (Number(depois.horasRealizadas) || 0) > (Number(antes?.horasRealizadas) || 0)
+    || (!!depois.dataReal && depois.dataReal !== antes?.dataReal)
+    || (!!depois.realizado?.trim() && depois.realizado.trim() !== antes?.realizado?.trim());
+  const temExecucao = iniciou || !!depois.dataReal || !!depois.realizado?.trim() || (Number(depois.horasRealizadas) || 0) > 0;
+  return registrou || (mudouFase && temExecucao) ? [bloqueio] : [];
+}
+
+/** Percentual manual de subatividade: exclusivo do Técnico em Atualizar status. */
+export function conferirPercentualSubatividade(antes: Atividade | undefined, depois: Atividade, tecnicoAtualizando: boolean): string[] {
+  if (!depois.pai) return [];
+  if (depois.status === 'Concluído') return depois.percentual === 100 ? [] : ['subatividade concluída deve ter 100%'];
+  if (depois.percentual === (antes?.percentual ?? 0)) return [];
+  if (antes && tecnicoAtualizando) {
+    return Number.isFinite(depois.percentual) && depois.percentual >= 0 && depois.percentual < 100
+      ? [] : ['informe um percentual entre 0 e 100; 100% somente ao concluir'];
+  }
+  return ['o percentual da subatividade só pode ser alterado pelo Técnico em Atualizar status ou ao concluir a subatividade'];
+}
 
 /** 1. Coerência ao atualizar o status. */
 export function conferirStatus(antes: Atividade, depois: Atividade, hoje: string, temTarefas: boolean): string[] {

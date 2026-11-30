@@ -18,7 +18,7 @@ import { avisoDentroDoPrazo, destinatariosAviso } from '../lib/notificacoes';
 import { emailsDoCliente, inicioDaSemana, montarStatusReport } from '../lib/statusReport';
 import { lancadaParaTecnico } from '../lib/dependencias';
 import { ConflitoEdicao } from '../services/FonteSharePoint';
-import { CAMPOS_STATUS, checklistGate, conferirDatas, conferirStatus, faltasParceiro, riscoAltoSemMitigacao } from '../lib/validacoes';
+import { CAMPOS_STATUS, checklistGate, conferirDatas, conferirLiberacaoAtividade, conferirPercentualSubatividade, conferirStatus, faltasParceiro, riscoAltoSemMitigacao } from '../lib/validacoes';
 import { pessoasDaLista, type PessoaApp } from '../lib/pessoas';
 import { PAPEIS, papelDaFuncao, type Papel } from '../lib/permissoes';
 import { useToast } from './ToastContext';
@@ -564,7 +564,14 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     /** valida status e datas de uma atividade antes de gravar; erros bloqueiam, avisos voltam para mostrar depois */
     const validarAtividade = (cod: string, atv: Atividade, campos: Partial<Atividade>, modo: 'estrutura' | 'reprogramacao'): string[] => {
       const lista = dados.atividades[cod] || [], depois = { ...atv, ...campos } as Atividade;
-      const erros: string[] = [];
+      const erros = conferirLiberacaoAtividade(projeto(cod), atv, depois, lista);
+      erros.push(...conferirPercentualSubatividade(atv, depois, modo === 'reprogramacao' && papel === 'Técnico'));
+      if (depois.fase !== atv.fase) {
+        const listaDepois = lista.map(x => x.codigo === atv.codigo ? depois : x);
+        for (const sub of lista.filter(x => x.pai === atv.codigo)) {
+          erros.push(...conferirLiberacaoAtividade(projeto(cod), sub, { ...sub, fase: depois.fase }, listaDepois));
+        }
+      }
       if (CAMPOS_STATUS.some(c => c in campos)) erros.push(...conferirStatus(atv, depois, fonte.hoje(), lista.some(x => x.pai === atv.codigo && x.status !== 'Cancelado')));
       let avisos: string[] = [];
       if ('inicio' in campos || 'termino' in campos) {
@@ -599,6 +606,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
 
       async salvarAtividade(cod, codigo, campos) {
         const atv = (dados.atividades[cod] || []).find(a => a.codigo === codigo)!;
+        if (atv.pai && campos.status === 'Concluído') campos = { ...campos, percentual: 100 };
         exigirPreRequisitos(atv, campos, dados.atividades[cod] || []);
         if (campos.inicio && campos.termino) campos = { ...campos, duracao: Math.max(1, diasUteis(campos.inicio, campos.termino)) };
         // principal: o % não é editável — vem das subatividades concluídas (ou 0/100 pelo status, se não tiver)
@@ -687,8 +695,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       async criarAtividade(cod, atv) {
         const p = projeto(cod);
         if ((dados.atividades[cod] || []).some(a => a.codigo === atv.codigo)) throw new Error(`Já existe uma atividade com o código ${atv.codigo}.`);
-        const completa: Atividade = { ...atv, duracao: atv.duracao || Math.max(1, diasUteis(atv.inicio, atv.termino)) };
+        const completa: Atividade = { ...atv, ...(atv.pai && atv.status === 'Concluído' ? { percentual: 100 } : {}), duracao: atv.duracao || Math.max(1, diasUteis(atv.inicio, atv.termino)) };
         const dt = conferirDatas(completa, p, dados.atividades[cod] || [], 'estrutura');
+        dt.erros.push(...conferirLiberacaoAtividade(p, undefined, completa, dados.atividades[cod] || []), ...conferirPercentualSubatividade(undefined, completa, false));
         if (dt.erros.length) throw new Error('Não foi possível criar: ' + dt.erros.join('; ') + '.');
         if (dt.avisos.length) avisarDepois(dt.avisos);
         const criada = await fonte.criarAtividade(p, completa);
@@ -767,6 +776,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       },
       async atualizarSemanal(cod, codigo, campos) {
         const a = (dados.atividades[cod] || []).find(x => x.codigo === codigo)!;
+        if (a.pai && campos.status === 'Concluído') campos = { ...campos, percentual: 100 };
         exigirPreRequisitos(a, campos, dados.atividades[cod] || []);
         const lista = dados.atividades[cod] || [];
         if (!a.pai) campos = { ...campos, percentual: percentualPrincipal(a, lista.filter(x => x.pai === codigo), campos.status ?? a.status) };

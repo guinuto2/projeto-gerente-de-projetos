@@ -8,7 +8,7 @@ import { useProjetosVisiveis } from '../state/useProjetosVisiveis';
 import { atividadesDaSemana, vencida, type ItemSemana } from '../lib/semana';
 import { percentualPrincipal } from '../lib/calculos';
 import { aguardando, lancadaParaTecnico, pendentes, situacaoPrazo } from '../lib/dependencias';
-import { avisoFimDeSemana, avisoHorasRealizadas } from '../lib/validacoes';
+import { avisoFimDeSemana, avisoHorasRealizadas, bloqueioFaseAtividade } from '../lib/validacoes';
 import { CAUSAS_ATRASO, STATUS_ATUALIZACAO } from '../lib/constantes';
 import { dm, dma } from '../lib/datas';
 import { Mensagem } from '../components/ui/Mensagem';
@@ -117,6 +117,8 @@ export function AtualizacaoPage() {
   const [sel, setSel] = useState<string>(lista[0] ? chave(lista[0]) : '');
   const itensAtuais = lista;
   const item = itensAtuais.find(i => chave(i) === sel) || itensAtuais[0];
+  const paiItem = item?.atividade.pai ? (dados.atividades[item.projeto.codigo] || []).find(a => a.codigo === item.atividade.pai) : undefined;
+  const bloqueioFase = item ? bloqueioFaseAtividade(item.projeto, item.atividade.fase) || (paiItem ? bloqueioFaseAtividade(item.projeto, paiItem.fase) : '') : '';
   const [f, setF] = useState<Form | null>(item ? paraForm(item.atividade) : null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -129,7 +131,7 @@ export function AtualizacaoPage() {
     const a = item.atividade;
     const pct = Number(f.percentual);
     const br = (s: string) => s.split('-').reverse().join('/');
-    if (a.pai && (f.percentual === '' || isNaN(pct) || pct < 0 || pct > 100)) { setErro('Informe o % concluído entre 0 e 100.'); return; }
+    if (a.pai && ehTecnico && f.status !== 'Concluído' && (f.percentual === '' || isNaN(pct) || pct < 0 || pct > 100)) { setErro('Informe o % concluído entre 0 e 100.'); return; }
     if (!f.termino) { setErro('Informe a nova data prevista.'); return; }
     if (f.termino !== a.termino && f.termino < hoje) { setErro(`A nova data prevista não pode ser antes de hoje (${br(hoje)}).`); return; }
     if (f.status === 'Concluído' && !f.dataReal) { setErro('Informe a data real de conclusão.'); return; }
@@ -139,7 +141,7 @@ export function AtualizacaoPage() {
     setSalvando(true); setErro('');
     try {
       const enviado = await atualizarSemanal(item.projeto.codigo, a.codigo, {
-        status: f.status, percentual: f.status === 'Concluído' ? 100 : pct, termino: f.termino, dataReal: f.dataReal,
+        status: f.status, ...(f.status === 'Concluído' ? { percentual: 100 } : ehTecnico || !a.pai ? { percentual: pct } : {}), termino: f.termino, dataReal: f.dataReal,
         dependeRdm: f.dependeRdm, numeroRdm: f.dependeRdm ? f.numeroRdm.trim() : '', impedimento: f.impedimento,
         causaAtraso: f.causaAtraso, horasRealizadas: f.horas === '' ? undefined : Number(f.horas), observacao: f.observacao.trim(),
         teveReuniao: f.teveReuniao === '' ? undefined : f.teveReuniao === 'Sim', realizado: f.realizado.trim()
@@ -286,12 +288,29 @@ export function AtualizacaoPage() {
               </>
             ) : (
               <>
+            {bloqueioFase && <Mensagem tipo="info">{bloqueioFase} Você ainda pode planejar e atualizar observações.</Mensagem>}
             <div className="fg3">
               <label className="campo">Status *
-                <select className="ctl" value={f.status} onChange={e => { const st = e.target.value as StatusAtividade; muda('status', st); if (st === 'Bloqueado') muda('impedimento', true); if (st === 'Concluído') muda('percentual', '100'); }}>{STATUS_ATUALIZACAO.map(s => <option key={s}>{s}</option>)}</select>
+                <select className="ctl" value={f.status} onChange={e => { const st = e.target.value as StatusAtividade; muda('status', st); if (st === 'Bloqueado') muda('impedimento', true); }}>{STATUS_ATUALIZACAO.map(s => <option key={s} disabled={!!bloqueioFase && (s === 'Em andamento' || s === 'Concluído') && s !== item.atividade.status}>{s}</option>)}</select>
               </label>
               {item.atividade.pai
-                ? <label className="campo">% concluído *<input className="ctl" type="number" min={0} max={100} value={f.status === 'Concluído' ? '100' : f.percentual} disabled={f.status === 'Concluído'} onChange={e => muda('percentual', e.target.value)} /></label>
+                ? ehTecnico ? (
+                    <label className="campo">
+                      <span className="linha" style={{ justifyContent: 'space-between' }}>
+                        <span>% concluído *</span><strong>{f.status === 'Concluído' ? 100 : f.percentual}%</strong>
+                      </span>
+                      <input type="range" aria-label="Percentual concluído" min={0} max={f.status === 'Concluído' ? 100 : 99} step={1}
+                        value={f.status === 'Concluído' ? 100 : f.percentual}
+                        disabled={!!bloqueioFase || f.status === 'Concluído'}
+                        onChange={e => muda('percentual', e.target.value)}
+                        style={{ width: '100%', minWidth: 0, margin: 0, height: 42, accentColor: 'var(--vinho)' }} />
+                    </label>
+                  ) : (
+                    <label className="campo">% concluído *
+                      <input className="ctl" type="number" disabled value={f.status === 'Concluído' ? 100 : item.atividade.percentual} />
+                      <span className="dica">Atualizada unicamente pelo técnico</span>
+                    </label>
+                  )
                 : (() => {
                     const subs = (dados.atividades[item.projeto.codigo] || []).filter(x => x.pai === item.atividade.codigo);
                     const validas = subs.filter(x => x.status !== 'Cancelado');
@@ -306,7 +325,7 @@ export function AtualizacaoPage() {
                 <input className={`ctl ${reprograma(item.atividade, f) ? 'alertaData' : ''}`} type="date" min={f.termino === item.atividade.termino ? undefined : hoje} value={f.termino} onChange={e => muda('termino', e.target.value)} />
                 {avisoFimDeSemana(f.termino) && <span className="dica fds">Atenção: {avisoFimDeSemana(f.termino)}.</span>}
               </label>
-              <label className="campo">Data real (se concluída)<input className="ctl" type="date" max={hoje} value={f.dataReal} onChange={e => muda('dataReal', e.target.value)} /></label>
+              <label className="campo">Data real (se concluída)<input className="ctl" type="date" max={hoje} disabled={!!bloqueioFase} value={f.dataReal} onChange={e => muda('dataReal', e.target.value)} /></label>
               <label className="campo">Depende de RDM
                 <select className="ctl" value={f.dependeRdm ? 'Sim' : 'Não'} onChange={e => muda('dependeRdm', e.target.value === 'Sim')}><option>Não</option><option>Sim</option></select>
               </label>
@@ -319,7 +338,7 @@ export function AtualizacaoPage() {
                   <option value="">Selecione</option>{CAUSAS_ATRASO.map(c => <option key={c}>{c}</option>)}
                 </select>
               </label>
-              <label className="campo">Horas realizadas<input className="ctl" type="number" min={0} step={0.5} placeholder="0" value={f.horas} onChange={e => muda('horas', e.target.value)} />
+              <label className="campo">Horas realizadas<input className="ctl" type="number" min={0} step={0.5} placeholder="0" disabled={!!bloqueioFase} value={f.horas} onChange={e => muda('horas', e.target.value)} />
                 {item.atividade.horasPlanejadas ? <span className={avisoHorasRealizadas(Number(f.horas), item.atividade.horasPlanejadas) ? 'dica fds' : 'dica'}>
                   {avisoHorasRealizadas(Number(f.horas), item.atividade.horasPlanejadas) ? `Atenção: ${avisoHorasRealizadas(Number(f.horas), item.atividade.horasPlanejadas)}.` : `Planejadas: ${item.atividade.horasPlanejadas} h.`}</span> : null}</label>
               {!ehTecnico && (
@@ -331,7 +350,7 @@ export function AtualizacaoPage() {
               )}
             </div>
             <label className="campo">O que foi feito
-              <textarea className="ctl" rows={3} value={f.realizado} onChange={e => muda('realizado', e.target.value)} placeholder="O que foi executado nesta atividade desde a última atualização." />
+              <textarea className="ctl" rows={3} disabled={!!bloqueioFase} value={f.realizado} onChange={e => muda('realizado', e.target.value)} placeholder="O que foi executado nesta atividade desde a última atualização." />
             </label>
             <label className="campo">Próximo passo / observação
               <textarea className="ctl" rows={4} value={f.observacao} onChange={e => muda('observacao', e.target.value)} placeholder="O que falta, quem depende de quem e qual a próxima data." />
