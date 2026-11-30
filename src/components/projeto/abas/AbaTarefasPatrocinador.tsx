@@ -14,11 +14,11 @@ import { Chips } from '../../ui/Chips';
 import { Vazio } from '../../ui/Vazio';
 
 const classeSituacao = (a: Atividade, hoje: string) =>
-  tarefaAtrasada(a, hoje) ? 'atrasada' :
+  a.status === 'Em andamento' ? 'andamento' :
+    tarefaAtrasada(a, hoje) ? 'atrasada' :
     a.status === 'Concluído' ? 'concluida' :
     a.status === 'Bloqueado' ? 'bloqueada' :
-    a.status === 'Cancelado' ? 'cancelada' :
-    a.status === 'Em andamento' ? 'andamento' : 'planejada';
+    a.status === 'Cancelado' ? 'cancelada' : 'planejada';
 
 function BarraTarefa({ a, hoje }: { a: Atividade; hoje: string }) {
   const percentual = percentualTarefa(a);
@@ -138,7 +138,7 @@ function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta,
                 <span className="patTarefaSeta" aria-hidden="true">{abertaSub ? '▾' : '▸'}</span>
                 {sub.nome}
               </span>
-              <span className="patTarefaKanbanSubStatus">{sub.status} · {dma(sub.termino)}</span>
+              <span className="patTarefaKanbanSubStatus">{sub.status} · {dma(sub.termino)}{tarefaAtrasada(sub, hoje) && <span className="patTarefaAtraso"> · Em atraso</span>}</span>
               <BarraTarefa a={sub} hoje={hoje} />
             </button>
             {abertaSub && <div id={idSub}><DetalhesTarefa a={sub} nomeResponsavel={nomeResponsavel} /></div>}
@@ -151,7 +151,7 @@ function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta,
 
 /**
  * Kanban por andamento (Atrasadas · Em andamento · A fazer · Concluídas), com a faixa de resumo no topo.
- * Concluídas em verde claro e atrasadas em vermelho claro; patrocinador apenas consulta.
+ * Concluídas em verde, em andamento em amarelo e demais atrasadas em vermelho; patrocinador apenas consulta.
  */
 export function QuadroKanbanTarefasPatrocinador({
   tarefas, hoje, nomeResponsavel, atividadeExpandida, aoAlternarAtividade, subsExpandidas, aoAlternarSub,
@@ -167,10 +167,10 @@ export function QuadroKanbanTarefasPatrocinador({
   );
   return (
     <>
-      <div className="patResumo" aria-label="Resumo das tarefas">
-        <div><span>Atividades</span><b>{r.atividades}</b> <small>e {r.subatividades} {r.subatividades === 1 ? 'subatividade' : 'subatividades'}</small></div>
-        <div><span>Em andamento</span><b>{r.andamento}</b>{r.terminamHoje > 0 && <> <small className="alerta">{r.terminamHoje} {r.terminamHoje === 1 ? 'termina' : 'terminam'} hoje</small></>}</div>
+      {/* uma divisão por coluna, na mesma ordem e largura das colunas abaixo (o total vai no subtítulo) */}
+      <div className={`patResumo ${semAtrasadas ? 'semAtrasadas' : ''}`} aria-label="Resumo das tarefas">
         <div><span>Atrasadas</span><b className={r.atrasadas ? 'alerta' : ''}>{r.atrasadas}</b></div>
+        <div><span>Em andamento</span><b>{r.andamento}</b>{r.andamentoAtrasadas > 0 && <> <small className="alerta">{r.andamentoAtrasadas} em atraso</small></>}{r.terminamHoje > 0 && <> <small className="alerta">{r.terminamHoje} {r.terminamHoje === 1 ? 'termina' : 'terminam'} hoje</small></>}</div>
         <div><span>A fazer</span><b>{r.aFazer}</b></div>
         <div><span>Concluídas</span><b>{r.concluidas}</b></div>
       </div>
@@ -191,7 +191,7 @@ export function QuadroKanbanTarefasPatrocinador({
                   {coluna.id === 'concluidas' ? `Ver todas (${coluna.atividades.length})` : `Mostrar mais ${escondidas}`}
                 </button>}
                 {limite && verTudo[coluna.id] && coluna.atividades.length > limite && <button type="button" className="patTarefaKanbanMais" onClick={() => setVerTudo(v => ({ ...v, [coluna.id]: false }))}>Mostrar menos</button>}
-                {!coluna.atividades.length && <p className="patTarefaKanbanVazia">{coluna.id === 'atrasadas' ? 'Nenhuma atrasada' : 'Nenhuma atividade'}</p>}
+                {!coluna.atividades.length && <p className="patTarefaKanbanVazia">{coluna.id === 'atrasadas' ? 'Nenhuma atividade nesta coluna' : 'Nenhuma atividade'}</p>}
               </div>
             </div>
           );
@@ -215,7 +215,8 @@ export function AbaTarefasPatrocinador({ projeto }: { projeto: Projeto }) {
   const [visualizacao, setVisualizacao] = useState<'lista' | 'kanban'>('kanban');
   const [atividadeExpandida, setAtividadeExpandida] = useState<string | null>(null);
   const [subsExpandidas, setSubsExpandidas] = useState<Record<string, boolean>>({});
-  if (!ehPatrocinador(papel)) return null;
+  // patrocinadores e PMO (somente consulta); técnico e cliente têm as próprias telas
+  if (!ehPatrocinador(papel) && papel !== 'PMO') return null;
 
   const todas = dados.atividades[projeto.codigo] || [];
   const nomeResponsavel = (email?: string) => email
@@ -235,8 +236,8 @@ export function AbaTarefasPatrocinador({ projeto }: { projeto: Projeto }) {
         <div>
           <h2 className="h3">Tarefas do projeto</h2>
           <p className="sub">{visualizacao === 'kanban'
-            ? 'Atividades principais, ordenadas pelo término. Consulta somente leitura.'
-            : 'Atividades com fase, subatividades, prazos e percentuais. Consulta somente leitura.'}</p>
+            ? `${totalPrincipais} ${totalPrincipais === 1 ? 'atividade' : 'atividades'} e ${totalSubs} ${totalSubs === 1 ? 'subatividade' : 'subatividades'}, ordenadas pelo término.`
+            : 'Atividades com fase, subatividades, prazos e percentuais.'}</p>
         </div>
         {/* no kanban, os totais ficam na faixa de resumo */}
         {visualizacao === 'lista' && <span className="patTarefasTotal">{totalPrincipais} {totalPrincipais === 1 ? 'atividade' : 'atividades'} · {totalSubs} {totalSubs === 1 ? 'subatividade' : 'subatividades'}</span>}

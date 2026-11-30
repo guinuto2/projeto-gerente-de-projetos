@@ -1,9 +1,10 @@
 import type { Dados, Projeto } from '../types/models';
 import { macro } from './calculos';
+import { faltasParceiro } from './validacoes';
 
 /** O que ainda falta para um rascunho poder ser enviado para aprovação (ou ativado). */
 export function pendenciasRascunho(d: Dados, p: Projeto, _hoje: string): string[] {   // datas passadas são permitidas
-  const e: string[] = [];
+  const e: string[] = faltasParceiro(p);
   if (!p.cliente.trim()) e.push('cliente');
   if (!p.gerente.trim()) e.push('gerente de projeto');
   if (!p.objetivo.trim()) e.push('objetivo');

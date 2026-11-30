@@ -6,6 +6,7 @@ import { useToast } from '../state/ToastContext';
 import { usePapel } from '../state/PapelContext';
 import { config } from '../config/config';
 import { Mensagem } from '../components/ui/Mensagem';
+import { faltasParceiro } from '../lib/validacoes';
 import { Confirmacao } from '../components/ui/Confirmacao';
 import { PassoDadosGerais } from '../components/novo/PassoDadosGerais';
 import { PassoEscopo } from '../components/novo/PassoEscopo';
@@ -128,6 +129,7 @@ export function NovoProjetoPage() {
           <PassoDadosGerais form={form} mudar={mudar} aoEscolherArquiteto={(nome, email) => setForm(f => (f ? { ...f, arquiteto: nome, arquitetoEmail: email } : f))}
             aoEscolherPessoa={(funcao: string, nome: string, email: string) => setForm(f => (f ? { ...f, equipe: atualizarResponsavelEquipe(f.equipe, funcao as 'Gerente de projeto' | 'Arquiteto', nome, email) } : f))} />
           <h3 className="h3" style={{ fontSize: 15 }}>Equipe do projeto</h3>
+          {faltasParceiro(form).map(msg => <div className="aviso" key={msg}>Para concluir o cadastro, {msg}.</div>)}
           <EditorEquipe equipe={form.equipe} gerente={form.gerente} arquiteto={form.arquiteto} tipoProjeto={form.tipo} aoMudar={e => setForm(f => ({ ...f, equipe: e }))} />
         </>}
         {passo === 1 && <PassoEscopo form={form} mudar={mudar} />}

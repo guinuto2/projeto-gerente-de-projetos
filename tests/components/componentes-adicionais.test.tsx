@@ -5,7 +5,6 @@ import { Mensagem } from '../../src/components/ui/Mensagem';
 import { Carregando } from '../../src/components/ui/Carregando';
 import { GraficoBarras } from '../../src/components/ui/GraficoBarras';
 import { Losango } from '../../src/components/ui/Losango';
-import { KanbanAtividades } from '../../src/components/atualizacao/KanbanAtividades';
 import { atividadeTeste, projetoTeste } from '../helpers/fixtures';
 
 test('mensagens de erro anunciam conteúdo para leitores de tela', () => {
@@ -39,13 +38,4 @@ test('losango de gate aprovado preserva rótulo e variante de tamanho', () => {
   const html = renderToStaticMarkup(<Losango texto="G3" situacao="Aprovado" grande />);
   assert.match(html, /class="los g"/);
   assert.match(html, />G3</);
-});
-
-test('Kanban destaca atividade selecionada e alerta sobre atraso', () => {
-  const p = projetoTeste();
-  const a = atividadeTeste({ status: 'Planejado', termino: '2026-05-10', percentual: 30 });
-  const html = renderToStaticMarkup(<KanbanAtividades itens={[{ projeto: p, atividade: a }]} hoje="2026-05-20" selecionada={`${p.codigo}|${a.codigo}`} aoSelecionar={() => {}} />);
-  assert.match(html, /aria-pressed="true"/);
-  assert.match(html, /Atrasada/);
-  assert.match(html, /30%/);
 });

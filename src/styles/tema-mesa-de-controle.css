@@ -571,3 +571,62 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   /* o último rótulo do eixo de datas não passa da borda */
   .ghead .gtl { overflow: hidden; }
 }
+
+/* ---------- filtros: abas no computador; no celular, botão "Filtrar" que abre a janela de opções ---------- */
+.chipsBotao { display: none; }
+.chipsJanela {
+  position: fixed; z-index: 41; left: 0; right: 0; bottom: 0;
+  max-height: min(75vh, 75dvh); overflow-y: auto; box-sizing: border-box;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--superficie); border-top: 1px solid var(--borda); border-radius: 10px 10px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+}
+.chipsJanelaTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chipsJanelaTopo .h3 { margin: 0; }
+.chipsJanelaOpcoes { display: flex; flex-direction: column; }
+.chipsOpcao {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px; padding: 0 6px;
+  border: 0; border-bottom: 1px solid var(--borda2); background: transparent; color: var(--texto);
+  font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.chipsOpcao:last-child { border-bottom: 0; }
+.chipsOpcao[aria-pressed="true"] { color: var(--vinho); font-weight: 700; }
+:root[data-theme="dark"] .chipsOpcao[aria-pressed="true"] { color: #E58A93; }
+.chipsOpcao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .chips { display: none; }
+  .chipsBotao {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 14px; box-sizing: border-box;
+    border: 1px solid var(--campo); border-radius: 6px; background: var(--superficie); color: var(--texto);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .chipsBotaoTexto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chipsBotao.comFiltro { border-color: var(--vinho); color: var(--vinho); }
+  :root[data-theme="dark"] .chipsBotao.comFiltro { color: #E58A93; }
+  .portfolioBarra .chipsBotao { margin-bottom: 8px; }
+}
+
+/* ---------- abas do projeto (Ciclo de vida, Dashboard, Riscos…): faixa com setas quando não cabe ---------- */
+.abasCaixa { display: flex; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--borda); padding-right: 16px; }
+.abasTrilho { position: relative; flex: 1 1 auto; min-width: 0; }
+.abasCaixa .abas { border-bottom: 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 40px; overscroll-behavior-x: contain; }
+.abasCaixa .abas::-webkit-scrollbar { display: none; }
+.abasCaixa .aba { scroll-snap-align: center; }
+.aba .cnt { background: transparent; border-radius: 0; padding: 0; margin-left: 6px; font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--suave); }
+.aba.on .cnt { color: var(--texto); }
+.abasSeta {
+  position: absolute; top: 0; bottom: 0; z-index: 2; width: 44px; padding: 0;
+  display: none; align-items: center; border: 0; color: var(--texto); cursor: pointer;
+}
+.abasSeta.esquerda { left: 0; justify-content: flex-start; padding-left: 8px; background: linear-gradient(to right, var(--superficie) 55%, transparent); }
+.abasSeta.direita { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(to left, var(--superficie) 55%, transparent); }
+.maisEsquerda .abasSeta.esquerda, .maisDireita .abasSeta.direita { display: flex; }
+.abasSeta:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.abasCaixa > .abasDireita { margin-left: 0; padding-left: 0; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .abasCaixa { flex-wrap: wrap; padding-right: 0; }
+  .abasCaixa .abas { padding: 0 8px; }
+  .abasCaixa .aba { padding: 13px 10px 11px; }
+  /* "Exportar cronograma" numa linha própria, fora da faixa que rola */
+  .abasCaixa > .abasDireita { width: 100%; padding: 10px 16px; border-top: 1px solid var(--borda2); }
+}

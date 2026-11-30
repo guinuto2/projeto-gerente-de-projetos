@@ -10,9 +10,9 @@ import { somarDiasCorridos } from './datas';
 
 export const aberta = (a: Pick<Atividade, 'status'>): boolean => a.status !== 'Concluído' && a.status !== 'Cancelado';
 
-/** atividades principais da Execução com datas (sem subatividades e sem as canceladas): a página do PMO não mostra subatividades */
-export function itensDaExecucao(atividades: Atividade[]): Atividade[] {
-  return atividadesDaExecucao(atividades).filter(a => !a.pai && a.status !== 'Cancelado' && a.inicio && a.termino);
+/** Itens da Execução com datas, sem canceladas. A visão geral mantém só as principais; a pessoal pode incluir subatividades. */
+export function itensDaExecucao(atividades: Atividade[], incluirSubatividades = false): Atividade[] {
+  return atividadesDaExecucao(atividades).filter(a => (incluirSubatividades || !a.pai) && a.status !== 'Cancelado' && a.inicio && a.termino);
 }
 
 /** tarefas de ponta: os itens que não têm subtarefas */
@@ -49,8 +49,8 @@ export interface JanelaExecucao {
 }
 
 /** a janela de execução de um projeto: período, tarefas concluídas, previstas até hoje e marcos */
-export function janelaExecucao(atividades: Atividade[], hoje: string): JanelaExecucao | null {
-  const itens = itensDaExecucao(atividades);
+export function janelaExecucao(atividades: Atividade[], hoje: string, incluirSubatividades = false): JanelaExecucao | null {
+  const itens = itensDaExecucao(atividades, incluirSubatividades);
   if (!itens.length) return null;
   const ponta = tarefasDePonta(itens);
   const inicio = itens.map(a => a.inicio).sort()[0];
@@ -79,12 +79,12 @@ export interface EventoSemana {
  * O que começa e o que termina nas próximas `semanas` semanas (a partir da segunda-feira desta semana),
  * de todos os projetos, agrupado por semana. Só tarefas abertas; o que começa e termina na janela aparece uma vez, como "começa".
  */
-export function eventosDasSemanas(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 2): { segunda: string; sexta: string; eventos: EventoSemana[] }[] {
+export function eventosDasSemanas(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 2, incluirSubatividades = false): { segunda: string; sexta: string; eventos: EventoSemana[] }[] {
   const segunda = segundaDaSemana(hoje);
   const limite = somarDiasCorridos(segunda, 7 * semanas - 1);
   const eventos: EventoSemana[] = [];
   for (const p of projetos) {
-    for (const a of tarefasDePonta(itensDaExecucao(p.atividades)).filter(aberta)) {
+    for (const a of tarefasDePonta(itensDaExecucao(p.atividades, incluirSubatividades)).filter(aberta)) {
       if (a.inicio >= hoje && a.inicio <= limite) eventos.push({ tipo: 'comeca', data: a.inicio, ate: a.termino, projeto: p.codigo, atividade: a });
       else if (a.inicio < hoje && a.termino >= hoje && a.termino <= limite) eventos.push({ tipo: 'termina', data: a.termino, ate: a.termino, projeto: p.codigo, atividade: a });
     }
@@ -104,9 +104,9 @@ export interface PontoDeAtencao {
 }
 
 /** o que pede atenção na execução: atrasadas, terminando hoje sem estar prontas, dependentes de terceiros, sem técnico, sem horas */
-export function pontosDeAtencao(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 2): PontoDeAtencao[] {
+export function pontosDeAtencao(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 2, incluirSubatividades = false): PontoDeAtencao[] {
   const limite = somarDiasCorridos(segundaDaSemana(hoje), 7 * semanas - 1);
-  const abertas = projetos.flatMap(p => tarefasDePonta(itensDaExecucao(p.atividades)).filter(aberta).map(atividade => ({ projeto: p.codigo, atividade })));
+  const abertas = projetos.flatMap(p => tarefasDePonta(itensDaExecucao(p.atividades, incluirSubatividades)).filter(aberta).map(atividade => ({ projeto: p.codigo, atividade })));
   const pontos: PontoDeAtencao[] = [
     { tipo: 'atrasadas', grave: true, itens: abertas.filter(x => x.atividade.termino < hoje) },
     { tipo: 'terminamHoje', grave: true, itens: abertas.filter(x => x.atividade.termino === hoje && (x.atividade.percentual || 0) < 100) },
@@ -118,8 +118,8 @@ export function pontosDeAtencao(projetos: { codigo: string; atividades: Atividad
 }
 
 /** quantas tarefas abertas cada semana tem, separando Systech e cliente/terceiros (uma tarefa conjunta conta nos dois) */
-export function quemExecutaPorSemana(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 5): { segunda: string; systech: number; outros: number }[] {
-  const abertas = projetos.flatMap(p => tarefasDePonta(itensDaExecucao(p.atividades)).filter(aberta));
+export function quemExecutaPorSemana(projetos: { codigo: string; atividades: Atividade[] }[], hoje: string, semanas = 5, incluirSubatividades = false): { segunda: string; systech: number; outros: number }[] {
+  const abertas = projetos.flatMap(p => tarefasDePonta(itensDaExecucao(p.atividades, incluirSubatividades)).filter(aberta));
   const primeira = segundaDaSemana(hoje);
   return Array.from({ length: semanas }, (_, i) => {
     const segunda = somarDiasCorridos(primeira, 7 * i);
@@ -143,8 +143,8 @@ export function posicao(data: string, inicio: string, dias: number): number {
  * Atividades da Execução que caem no período [inicio, fim] (inclusive): as que começam, terminam ou atravessam o período.
  * Sem as canceladas. Em ordem de início (empate: código); as subatividades logo abaixo da atividade principal.
  */
-export function atividadesNoPeriodo(atividades: Atividade[], inicio: string, fim: string): Atividade[] {
-  const noPeriodo = itensDaExecucao(atividades).filter(a => a.inicio <= fim && a.termino >= inicio);
+export function atividadesNoPeriodo(atividades: Atividade[], inicio: string, fim: string, incluirSubatividades = false): Atividade[] {
+  const noPeriodo = itensDaExecucao(atividades, incluirSubatividades).filter(a => a.inicio <= fim && a.termino >= inicio);
   const ordem = (x: Atividade, y: Atividade) => x.inicio.localeCompare(y.inicio) || x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true });
   const codigos = new Set(noPeriodo.map(a => a.codigo));
   // principais: as sem pai, ou cujo pai não está no período
@@ -153,8 +153,8 @@ export function atividadesNoPeriodo(atividades: Atividade[], inicio: string, fim
 }
 
 /** atividades da Execução ainda abertas que deveriam ter terminado antes do período mostrado (o aviso na faixa do projeto) */
-export function atrasadasAntesDoPeriodo(atividades: Atividade[], inicio: string): Atividade[] {
-  return itensDaExecucao(atividades)
+export function atrasadasAntesDoPeriodo(atividades: Atividade[], inicio: string, incluirSubatividades = false): Atividade[] {
+  return itensDaExecucao(atividades, incluirSubatividades)
     .filter(a => aberta(a) && a.termino < inicio)
     .sort((x, y) => x.termino.localeCompare(y.termino) || x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }));
 }

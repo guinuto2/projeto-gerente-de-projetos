@@ -1070,43 +1070,10 @@ body:has(.entrada) { background: #08090c; }
 @media (prefers-reduced-motion: reduce) { .entradaBotao { transition: none; } }
 
 /* PMO: visualização Kanban em Atualizar status; técnicos mantêm a lista semanal. */
-.atvVisao { display: inline-flex; gap: 3px; padding: 4px; border: 1px solid var(--borda); border-radius: 9px; background: var(--cinza); margin-left: auto; }
-.atvVisaoBotao { border: 0; border-radius: 6px; padding: 8px 17px; background: transparent; color: var(--medio); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.atvVisaoBotao:hover { color: var(--texto); }
-.atvVisaoBotao.on { background: var(--superficie); color: var(--vinho); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .atvFiltrosPMO .campo { margin: 0; min-width: 0; }
 /* Lista: os filtros acompanham as atividades, sem ocupar uma faixa vazia no topo. */
 .atvFiltrosLista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
 /* Kanban: uma barra compacta de filtros distribuída na largura do quadro. */
-.atvFiltrosKanban { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: end; width: 100%; }
-.atvModoKanban { display: flex; flex-direction: column; gap: 20px; }
-.atvModoKanban .formAtual { scroll-margin-top: 86px; }
-.kanbanArea { min-width: 0; }
-.kanbanResumo { margin-bottom: 14px; }
-.kanbanResumo .sub { margin-top: 5px; }
-.kanbanGrade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.kanbanColuna { background: var(--cinza); border: 1px solid var(--borda); border-radius: 11px; min-width: 0; overflow: hidden; }
-.kanbanTopo { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 13px 14px; border-top: 4px solid var(--borda); border-bottom: 1px solid var(--borda); }
-.kanbanTopo h3 { font-size: 14px; font-weight: 700; }
-.kanban-planejadas .kanbanTopo { border-top-color: #8A94A3; }
-.kanban-andamento .kanbanTopo { border-top-color: #C28C1F; }
-.kanban-bloqueadas .kanbanTopo { border-top-color: #D33A2C; }
-.kanban-concluidas .kanbanTopo { border-top-color: #1F8A5B; }
-.kanbanCartoes { padding: 10px; display: flex; flex-direction: column; gap: 10px; max-height: 58vh; overflow-y: auto; overscroll-behavior: contain; }
-.kanbanCartao { border: 1px solid var(--borda); border-radius: 9px; padding: 12px; display: flex; flex-direction: column; gap: 8px; text-align: left; width: 100%; min-width: 0; background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
-.kanbanCartao:hover { border-color: var(--vinhoBorda); box-shadow: 0 2px 9px rgba(0,0,0,.07); }
-.kanbanCartao.on { border-color: var(--vinho); box-shadow: inset 3px 0 0 var(--vinho); }
-.kanbanCodigo { font-size: 11px; font-weight: 600; color: var(--suave); overflow-wrap: anywhere; }
-.kanbanNome { font-size: 13px; font-weight: 650; line-height: 1.45; overflow-wrap: anywhere; }
-.kanbanDados { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 11px; color: var(--medio); }
-.kanbanEtiquetas { display: flex; flex-wrap: wrap; gap: 5px; }
-.kanbanEtiqueta { display: inline-block; border-radius: 5px; padding: 3px 6px; background: var(--borda2); color: var(--medio); font-size: 10px; font-weight: 650; }
-.kanbanEtiqueta.atraso, .kanbanEtiqueta.bloqueio { background: #FBE3DC; color: #9A2E12; }
-.kanbanVazia { padding: 12px 4px; text-align: center; color: var(--suave); font-size: 12px; }
-:root[data-theme="dark"] .kanbanEtiqueta.atraso, :root[data-theme="dark"] .kanbanEtiqueta.bloqueio { background: #3A2321; color: #F4A79B; }
-@media (max-width: 1250px) { .kanbanGrade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 680px) { .kanbanGrade { grid-template-columns: minmax(0, 1fr); } .atvFiltrosKanban { grid-template-columns: minmax(0, 1fr); gap: 12px; } .atvVisao { margin-left: 0; } .kanbanCartoes { max-height: 340px; } }
-@media (prefers-reduced-motion: reduce) { .kanbanCartao { transition: none; } }
 
 /* ---------- Agenda do Outlook/Teams (cabeçalho e atividades) ---------- */
 .agendaCab .agendaN { background: #2B6CB0; }
@@ -1166,14 +1133,14 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaTabela, .patTarefaKanban {
   --pat-fundo-atrasada: #FBE4E5; --pat-hover-atrasada: #F6CDD0;
   --pat-fundo-concluida: #E3F3E9; --pat-hover-concluida: #D0EADC;
-  --pat-fundo-no-prazo: #FFF1CC; --pat-hover-no-prazo: #FFE5AA;
+  --pat-fundo-andamento: #FFF1CC; --pat-hover-andamento: #FFE5AA;
   --pat-fundo-neutra: var(--superficie); --pat-hover-neutra: #EDF0F4;
 }
 :root[data-theme="dark"] .patTarefaTabela,
 :root[data-theme="dark"] .patTarefaKanban {
   --pat-fundo-atrasada: #42282E; --pat-hover-atrasada: #523138;
   --pat-fundo-concluida: #203C30; --pat-hover-concluida: #2A4B3B;
-  --pat-fundo-no-prazo: #423A24; --pat-hover-no-prazo: #52472B;
+  --pat-fundo-andamento: #423A24; --pat-hover-andamento: #52472B;
   --pat-fundo-neutra: var(--superficie); --pat-hover-neutra: #303A45;
 }
 .patTarefaTabela { border: 1px solid var(--borda); border-radius: 3px; overflow: hidden; background: var(--superficie); }
@@ -1183,7 +1150,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 }
 .patTarefaItem.patTarefaCor-atrasada { --pat-tarefa-linha-fundo: var(--pat-fundo-atrasada); --pat-tarefa-linha-hover: var(--pat-hover-atrasada); }
 .patTarefaItem.patTarefaCor-concluida { --pat-tarefa-linha-fundo: var(--pat-fundo-concluida); --pat-tarefa-linha-hover: var(--pat-hover-concluida); }
-.patTarefaItem.patTarefaCor-noPrazo { --pat-tarefa-linha-fundo: var(--pat-fundo-no-prazo); --pat-tarefa-linha-hover: var(--pat-hover-no-prazo); }
+.patTarefaItem.patTarefaCor-andamento { --pat-tarefa-linha-fundo: var(--pat-fundo-andamento); --pat-tarefa-linha-hover: var(--pat-hover-andamento); }
 .patTarefaColunas, .patTarefaLinha { display: grid; grid-template-columns: minmax(200px, 2.5fr) minmax(98px, 1fr) minmax(110px, 1.1fr) minmax(94px, .9fr) minmax(105px, 1fr) minmax(106px, 1.1fr); gap: 12px; align-items: center; }
 .patTarefaColunas { padding: 9px 16px; background: var(--cinza); color: var(--suave); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .035em; }
 .patTarefaPrincipal { border-top: 1px solid var(--borda2); }
@@ -1208,6 +1175,8 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaProgresso { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .patTarefaTrilho { flex: 1; min-width: 38px; height: 6px; border-radius: 99px; background: var(--g-barra); overflow: hidden; }
 .patTarefaPreenchimento { display: block; height: 100%; border-radius: inherit; background: var(--vinho); }
+.patTarefaPreenchimento.andamento { background: #B88714; }
+:root[data-theme="dark"] .patTarefaPreenchimento.andamento { background: #E4BA55; }
 .patTarefaPreenchimento.concluida { background: var(--g-concluido); }
 .patTarefaPreenchimento.atrasada, .patTarefaPreenchimento.bloqueada { background: var(--g-atrasado); }
 .patTarefaPreenchimento.cancelada { background: var(--suave); }
@@ -1223,7 +1192,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
   --pat-tarefa-linha-fundo: var(--pat-fundo-neutra);
   --pat-tarefa-linha-hover: var(--pat-hover-neutra);
 }
-.patTarefaSub .patTarefaStatus, .patTarefaSub .patTarefaAtraso { color: var(--medio); }
+.patTarefaSub .patTarefaStatus { color: var(--medio); }
 /* Subatividades também ficam individualizadas dentro da atividade expandida. */
 .projetoPatrocinador .patTarefaSub + .patTarefaSub { border-top: 4px solid var(--cinza); }
 .patTarefaSub .patTarefaLinha { padding-left: 16px; }
@@ -1239,20 +1208,22 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaVisualizacoes button.ativo { background: var(--vinho); color: #FFFFFF; }
 .patTarefaVisualizacoes button:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
 /* ---------- Kanban do patrocinador, por andamento ---------- */
-/* fundos dos cartões no kanban: concluídas em verde claro, atrasadas em vermelho claro, as demais em branco */
+/* fundos dos cartões: concluídas em verde, em andamento em amarelo, demais atrasadas em vermelho */
 .patTarefaKanban, .patTarefaKanbanOutras {
   --pat-fundo-atrasada: #FCEDEC; --pat-hover-atrasada: #F8DEDC;
   --pat-fundo-concluida: #EDF7F1; --pat-hover-concluida: #DFF0E6;
-  --pat-fundo-no-prazo: var(--superficie); --pat-hover-no-prazo: var(--cinza);
+  --pat-fundo-andamento: #FFF1CC; --pat-hover-andamento: #FFE5AA;
   --pat-fundo-neutra: var(--superficie); --pat-hover-neutra: var(--cinza);
 }
 :root[data-theme="dark"] .patTarefaKanban, :root[data-theme="dark"] .patTarefaKanbanOutras {
   --pat-fundo-atrasada: #34201F; --pat-hover-atrasada: #422827;
   --pat-fundo-concluida: #1B2D24; --pat-hover-concluida: #22382D;
-  --pat-fundo-no-prazo: var(--superficie); --pat-hover-no-prazo: var(--cinza);
+  --pat-fundo-andamento: #423A24; --pat-hover-andamento: #52472B;
 }
-.patResumo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin-bottom: 16px; background: var(--borda2); border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; }
-.patResumo > div { background: var(--superficie); padding: 12px 16px; }
+.patResumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+/* mesma grade das colunas do kanban: cada número fica em cima da sua coluna */
+.patResumo.semAtrasadas { grid-template-columns: minmax(150px, 0.55fr) repeat(3, minmax(0, 1fr)); }
+.patResumo > div { background: var(--superficie); border: 1px solid var(--borda); border-radius: 6px; padding: 10px 14px; }
 .patResumo span { display: block; font-size: 12.5px; color: var(--suave); }
 .patResumo b { font-size: 22px; font-weight: 700; }
 .patResumo small { font-size: 12.5px; color: var(--suave); }
@@ -1262,7 +1233,8 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaKanbanColuna { min-width: 0; border: 0; border-radius: 6px; background: transparent; }
 .patTarefaKanbanCabecalho { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 8px; margin-bottom: 10px; border-bottom: 2px solid var(--campo); }
 .patTarefaKanbanColuna.col-atrasadas .patTarefaKanbanCabecalho { border-bottom-color: #B42318; }
-.patTarefaKanbanColuna.col-andamento .patTarefaKanbanCabecalho { border-bottom-color: var(--vinho); }
+.patTarefaKanbanColuna.col-andamento .patTarefaKanbanCabecalho { border-bottom-color: #B88714; }
+:root[data-theme="dark"] .patTarefaKanbanColuna.col-andamento .patTarefaKanbanCabecalho { border-bottom-color: #E4BA55; }
 .patTarefaKanbanColuna.col-concluidas .patTarefaKanbanCabecalho { border-bottom-color: #1F6B45; }
 .patTarefaKanbanCabecalho h3 { margin: 0; color: var(--texto); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
 .patTarefaKanbanContagem { min-width: 0; padding: 0; border: 0; color: var(--suave); background: transparent; font-size: 13px; font-weight: 500; }
@@ -1289,8 +1261,8 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaKanbanOutras .patTarefaKanbanCartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 :root[data-theme="dark"] .patResumo .alerta, :root[data-theme="dark"] .patTarefaKanbanPrazo .alerta { color: #F08C80; }
 :root[data-theme="dark"] .patTarefaKanbanColuna.col-atrasadas .patTarefaKanbanVazia { color: #7BD3A2; }
-@media (max-width: 1100px) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .patResumo { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: 1fr; } .patResumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .patTarefaKanban, .patTarefaKanban.semAtrasadas, .patResumo, .patResumo.semAtrasadas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: 1fr; } .patResumo, .patResumo.semAtrasadas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .patTarefaKanbanDetalhes { border-top: 1px solid var(--borda2); background: var(--cinza); }
 .patTarefaKanbanDetalhes .patTarefaDetalhes { padding: 11px 12px; }
 .patTarefaKanbanDetalhes .patTarefaSubtitulo { margin: 8px 12px; }

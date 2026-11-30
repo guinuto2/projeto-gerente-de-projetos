@@ -7,7 +7,6 @@ import { Chips } from '../../src/components/ui/Chips';
 import { Kpi } from '../../src/components/ui/Kpi';
 import { Vazio } from '../../src/components/ui/Vazio';
 import { Selo } from '../../src/components/ui/Selo';
-import { KanbanAtividades } from '../../src/components/atualizacao/KanbanAtividades';
 import type { Atividade, Projeto } from '../../src/types/models';
 
 test('Abas marca a aba selecionada de forma acessível', () => {
@@ -45,24 +44,3 @@ test('Selo mantém a cor informada e aplica estilo forte opcional', () => {
 
 // Esses testes cobrem renderização/semântica sem montar os providers ou conectar ao SharePoint.
 // Interações reais de clique e navegação serão cobertas na etapa E2E, posteriormente.
-
-
-test('Kanban do PMO renderiza as quatro colunas e o cartão selecionável', () => {
-  const atividade = {
-    codigo: '1.0', nome: 'Configurar ambiente', fase: 'Execução', equipe: 'Systech', duracao: 2,
-    descricao: '', marco: false, inicio: '2026-05-13', termino: '2026-05-15',
-    baselineInicio: '2026-05-13', baselineTermino: '2026-05-15',
-    status: 'Planejado', percentual: 0, pai: '', observacao: '',
-  } as Atividade;
-  const projeto = { codigo: 'CLIENTE-VCF' } as Projeto;
-  const html = renderToStaticMarkup(<KanbanAtividades
-    itens={[{ projeto, atividade }]} hoje="2026-05-14" selecionada="" aoSelecionar={() => {}}
-  />);
-  assert.match(html, /Kanban das atividades do PMO/);
-  for (const coluna of ['Não iniciada', 'Em andamento', 'Bloqueada', 'Concluída']) {
-    assert.ok(html.includes(coluna), `Coluna não encontrada: ${coluna}`);
-  }
-  assert.match(html, /Configurar ambiente/);
-  assert.match(html, /CLIENTE-VCF/);
-  assert.match(html, /aria-pressed="false"/);
-});

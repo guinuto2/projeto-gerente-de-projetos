@@ -63,7 +63,7 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
           <input className="ctl" list="parceiros-conhecidos" value={form.parceiro} placeholder="Deixe vazio se a execução for própria"
             onChange={e => mudar('parceiro', e.target.value)} />
           <datalist id="parceiros-conhecidos">{parceiros.map(x => <option key={x} value={x} />)}</datalist>
-          <span className="dica">Empresa que vai executar o trabalho, quando a Systech terceirizar.</span>
+          <span className="dica">Empresa que vai executar o trabalho.</span>
         </label>
         <label className="campo">Gerente de projeto *
           <select className={`ctl ${!form.gerente ? 'vazioObrig' : ''}`} value={form.gerente}

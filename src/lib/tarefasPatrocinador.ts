@@ -6,12 +6,12 @@ export type FiltroTarefasPatrocinador = 'Todas' | 'Em andamento' | 'Planejadas' 
 export const FILTROS_TAREFAS_PATROCINADOR: FiltroTarefasPatrocinador[] =
   ['Todas', 'Em andamento', 'Planejadas', 'Concluídas', 'Atrasadas'];
 
-/** Colunas do Kanban: seguem as mesmas cores por prazo da tabela de tarefas. */
+/** Grupos de cores da tabela de tarefas. */
 export const COLUNAS_KANBAN_TAREFAS_PATROCINADOR = [
   { id: 'atrasada', titulo: 'Atrasadas' },
-  { id: 'noPrazo', titulo: 'No prazo' },
+  { id: 'andamento', titulo: 'Em andamento' },
   { id: 'concluida', titulo: 'Concluídas' },
-  { id: 'neutra', titulo: 'Sem prazo / Canceladas' },
+  { id: 'neutra', titulo: 'A fazer / Sem prazo / Canceladas' },
 ] as const;
 
 /** A tabela permite apenas uma atividade principal aberta de cada vez. */
@@ -40,15 +40,16 @@ export function tarefaAtrasada(a: Atividade, hoje: string): boolean {
   return a.status !== 'Concluído' && a.status !== 'Cancelado' && !!a.termino && a.termino < hoje;
 }
 
-/** Cor da linha por prazo efetivo; sem término e canceladas ficam neutras. */
-export function corLinhaTarefa(a: Atividade, hoje: string): 'atrasada' | 'concluida' | 'noPrazo' | 'neutra' {
+/** Em andamento conserva o destaque amarelo, mesmo com atraso; os demais atrasos ficam vermelhos. */
+export function corLinhaTarefa(a: Atividade, hoje: string): 'atrasada' | 'concluida' | 'andamento' | 'neutra' {
   if (a.status === 'Concluído') return 'concluida';
   if (a.status === 'Cancelado') return 'neutra';
+  if (a.status === 'Em andamento') return 'andamento';
   if (tarefaAtrasada(a, hoje)) return 'atrasada';
-  return a.termino ? 'noPrazo' : 'neutra';
+  return 'neutra';
 }
 
-/** Reaproveita a classificação por prazo para distribuir as atividades no Kanban. */
+/** Agrupa as atividades pela mesma regra de cores da lista. */
 export function colunasKanbanTarefasPatrocinador(tarefas: AtividadeComSubatividades[], hoje: string) {
   return COLUNAS_KANBAN_TAREFAS_PATROCINADOR.map(coluna => ({
     ...coluna,
@@ -108,18 +109,19 @@ export const COLUNAS_KANBAN_ANDAMENTO: { id: ColunaAndamento; titulo: string }[]
   { id: 'concluidas', titulo: 'Concluídas' },
 ];
 
-/** Em que coluna a atividade entra; sem prazo e canceladas ficam fora das colunas ('outras'). */
+/** Em que coluna a atividade entra; canceladas e demais atividades sem prazo ficam fora das colunas ('outras'). */
 export function colunaDoAndamento(a: Atividade, hoje: string): ColunaAndamento | 'outras' {
-  const cor = corLinhaTarefa(a, hoje);
-  if (cor === 'concluida') return 'concluidas';
-  if (cor === 'atrasada') return 'atrasadas';
-  if (cor === 'neutra') return 'outras';
-  return a.status === 'Em andamento' || a.status === 'Bloqueado' ? 'andamento' : 'aFazer';
+  if (a.status === 'Concluído') return 'concluidas';
+  if (a.status === 'Cancelado') return 'outras';
+  if (a.status === 'Em andamento') return 'andamento';
+  if (tarefaAtrasada(a, hoje)) return 'atrasadas';
+  if (!a.termino) return 'outras';
+  return a.status === 'Bloqueado' ? 'andamento' : 'aFazer';
 }
 
 /**
  * Colunas do kanban por andamento: abertas pela data de término (a que vence primeiro no topo),
- * concluídas da mais recente para a mais antiga; sem prazo e canceladas à parte.
+ * concluídas da mais recente para a mais antiga; canceladas e demais atividades sem prazo à parte.
  */
 export function kanbanPorAndamento(tarefas: AtividadeComSubatividades[], hoje: string) {
   const codigo = (x: AtividadeComSubatividades, y: AtividadeComSubatividades) => x.principal.codigo.localeCompare(y.principal.codigo, 'pt-BR', { numeric: true });
@@ -140,6 +142,7 @@ export function resumoKanbanPatrocinador(tarefas: AtividadeComSubatividades[], h
     atividades: tarefas.length,
     subatividades: tarefas.reduce((s, t) => s + t.subatividades.length, 0),
     andamento: conta('andamento'),
+    andamentoAtrasadas: tarefas.filter(t => colunaDoAndamento(t.principal, hoje) === 'andamento' && tarefaAtrasada(t.principal, hoje)).length,
     terminamHoje: tarefas.filter(t => colunaDoAndamento(t.principal, hoje) === 'andamento' && t.principal.termino === hoje).length,
     atrasadas: conta('atrasadas'),
     aFazer: conta('aFazer'),
@@ -152,8 +155,9 @@ export function prazoDoCartao(a: Atividade, hoje: string): { texto: string; aler
   const dm = (d?: string) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '');
   const coluna = colunaDoAndamento(a, hoje);
   if (coluna === 'concluidas') return { texto: a.termino ? `concluída em ${dm(a.termino)}` : 'concluída', alerta: false };
-  if (coluna === 'atrasadas') return { texto: `atrasada desde ${dm(a.termino)}`, alerta: true };
+  if (tarefaAtrasada(a, hoje)) return { texto: `atrasada desde ${dm(a.termino)}`, alerta: true };
   if (coluna === 'outras') return { texto: a.status === 'Cancelado' ? 'cancelada' : 'sem prazo definido', alerta: false };
+  if (!a.termino) return { texto: 'sem prazo definido', alerta: false };
   if (a.termino === hoje) return { texto: 'termina hoje', alerta: true };
   if (coluna === 'andamento') return { texto: `até ${dm(a.termino)}`, alerta: false };
   return { texto: !a.inicio || a.inicio === a.termino ? `em ${dm(a.termino)}` : `de ${dm(a.inicio)} a ${dm(a.termino)}`, alerta: false };

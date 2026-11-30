@@ -4,7 +4,6 @@ import { pode, papelDaFuncao } from '../../src/lib/permissoes';
 import { pendentes, aguardando, situacaoPrazo } from '../../src/lib/dependencias';
 import { conferirStatus, normalizarCodigo } from '../../src/lib/validacoes';
 import { CRONOGRAMA_SYSTECH } from '../../src/lib/modeloSystech';
-import { colunaKanban } from '../../src/components/atualizacao/KanbanAtividades';
 import { gerentesParaCadastro } from '../../src/lib/pessoas';
 import type { Atividade } from '../../src/types/models';
 
@@ -65,12 +64,6 @@ test('classifica atividade vencida e concluída corretamente', () => {
   assert.equal(situacaoPrazo(atividade({ status: 'Concluído' }), '2026-05-20'), '');
 });
 
-test('classifica Kanban com impedimento antes de em andamento', () => {
-  assert.equal(colunaKanban(atividade({ status: 'Concluído' })), 'concluidas');
-  assert.equal(colunaKanban(atividade({ status: 'Em andamento', impedimento: true })), 'bloqueadas');
-  assert.equal(colunaKanban(atividade({ status: 'Em andamento' })), 'andamento');
-  assert.equal(colunaKanban(atividade()), 'planejadas');
-});
 
 test('normaliza o código do projeto', () => {
   assert.equal(normalizarCodigo('trf 1_vcf'), 'TRF-1-VCF');
