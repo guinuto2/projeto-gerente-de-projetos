@@ -1,5 +1,14 @@
 # Central Systech — v4.8 (React)
 
+**Celular** — (1) efeitos de "passar o mouse" só valem com mouse: o build (`vite.config.ts`) coloca cada `:hover` em
+`@media (hover: hover)`, então no toque nada fica destacado depois de tirar o dedo; a dica das barras do Gantt também só
+aparece com mouse, e linhas/cartões destacam com o foco do teclado (`:focus-visible`), não com o foco do toque.
+(2) Celular deitado: o layout de celular (barra no topo com ☰) vale também para telas baixas com toque
+(`(max-height: 560px) and (pointer: coarse)`); a barra lateral fica para telas altas ou com mouse (notebooks e tablets não
+mudam), respeitando o recorte da câmera nas laterais. (3) Ciclo de vida em lista vertical com os gates entre as fases, e
+cronogramas (Gantt do projeto, Gantt do técnico/patrocinador e Cronogramas do PMO) com o nome em cima e a barra embaixo,
+na largura da tela, sem rolar de lado.
+
 **Visual "mesa de controle" (Proposta A)** — só aparência, nenhuma funcionalidade alterada:
 navegação na barra lateral escura com ícones, agenda, avisos e usuário (no celular continua a barra no topo com o menu),
 letra Public Sans com números alinhados, indicadores numa faixa única, filtros como abas sublinhadas e cantos discretos.

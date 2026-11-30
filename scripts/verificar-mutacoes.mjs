@@ -87,6 +87,8 @@ let detectados = 0;
 try {
   for (const pasta of ['src', 'tests', 'scripts']) await cp(join(raiz, pasta), join(temporario, pasta), { recursive: true });
   await cp(join(raiz, 'package.json'), join(temporario, 'package.json'));
+  // o vite.config.ts também é conferido pelos testes (regra do :hover só com mouse)
+  await cp(join(raiz, 'vite.config.ts'), join(temporario, 'vite.config.ts'));
   await symlink(join(raiz, 'node_modules'), join(temporario, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const baseline = spawnSync(process.execPath, ['scripts/run-tests.mjs'], {
     cwd: temporario, encoding: 'utf8', timeout: 60000,
