@@ -45,7 +45,9 @@ test('PMO destaca toda a linha e não sublinha o nome no hover nos dois temas', 
   const css = readFileSync('src/styles/tema-mesa-de-controle.css', 'utf8');
   assert.match(css, /\.ptabela tr\.ptLinha:hover\s*>\s*td\s*,/);
   assert.match(css, /:root\[data-theme="dark"\] \.ptabela tr\.ptLinha:hover\s*>\s*td/);
-  assert.match(css, /\.ptabela tr\.ptLinha:focus-within\s*>\s*td/);
+  // foco pelo teclado destaca a linha; com :focus-within ela ficava marcada depois de um toque no celular
+  assert.match(css, /\.ptabela tr\.ptLinha:has\(:focus-visible\)\s*>\s*td/);
+  assert.doesNotMatch(css, /tr\.ptLinha:focus-within/);
   assert.doesNotMatch(css, /\.ptLink:hover\s+\.ptNome\s*\{[^}]*text-decoration:\s*underline/);
   assert.match(css, /\.ptabela \.ptLink:hover\s*\{[^}]*text-decoration:\s*none/);
 });
@@ -155,4 +157,14 @@ test('no celular o cartão do projeto mostra informações curtas e mantém os q
   const htmlPMO = renderToStaticMarkup(createElement(MemoryRouter, null,
     createElement(TabelaProjetos, { projetos: [projeto] })));
   assert.doesNotMatch(htmlPMO, /ptabelaCaixaPatrocinador|ptMetaMobile/);
+});
+
+test('celular: o layout de celular vale também deitado (tela baixa com toque) e a barra lateral só em telas altas ou com mouse', () => {
+  const tema = readFileSync('src/styles/tema-mesa-de-controle.css', 'utf8');
+  assert.match(tema, /@media \(max-width: 760px\), \(max-height: 560px\) and \(pointer: coarse\)/);
+  assert.match(tema, /@media \(min-width: 761px\) and \(min-height: 561px\), \(min-width: 761px\) and \(pointer: fine\)/);
+  assert.doesNotMatch(tema, /@media \(min-width: 761px\) \{/, 'a barra lateral não pode valer só pela largura (o celular deitado tem 844 px)');
+  // efeitos de "passar o mouse" só com mouse (no toque ficavam presos): o build coloca cada :hover em @media (hover: hover)
+  const vite = readFileSync('vite.config.ts', 'utf8');
+  assert.match(vite, /params: '\(hover: hover\)'/);
 });
