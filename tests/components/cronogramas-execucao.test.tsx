@@ -116,6 +116,8 @@ test('Técnico sem atividades atribuídas não vê projetos no cronograma', () =
   identidadeAtual = { email: 'outra-pessoa@example.com', nome: 'Outra pessoa' };
   try {
     const html = pagina();
+    assert.match(html, /class="card ceVazio" aria-labelledby="ce-vazio-titulo"/);
+    assert.match(html, /<h2 id="ce-vazio-titulo">Nenhum cronograma disponível<\/h2>/);
     assert.match(html, /Nenhuma atividade de execução em aberto atribuída a você/);
     assert.doesNotMatch(html, /COM-EXEC|Execução visível/);
   } finally { identidadeAtual = { email: 'tecnico@example.com', nome: 'Técnico' }; }
@@ -142,6 +144,7 @@ test('cronograma compartilhado respeita a lista de projetos visíveis do perfil'
   try {
     const html = pagina();
     assert.doesNotMatch(html, /COM-EXEC|Execução visível/);
+    assert.match(html, /<h2 id="ce-vazio-titulo">Nenhum cronograma disponível<\/h2>/);
     assert.match(html, /Nenhum projeto ativo com atividades de execução em aberto/);
   } finally {
     projetosDisponiveis = undefined;

@@ -79,7 +79,18 @@ export function CronogramasExecucaoPMO() {
         </label>
       </div>
 
-      {!emExecucao.length && <div className="card ceVazio">{ehTecnico ? 'Nenhuma atividade de execução em aberto atribuída a você.' : 'Nenhum projeto ativo com atividades de execução em aberto.'}</div>}
+      {!emExecucao.length && (
+        <section className="card ceVazio" aria-labelledby="ce-vazio-titulo">
+          <div className="ceVazioIcone" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="18" height="16" rx="2" />
+              <path d="M16 3v4M8 3v4M3 10h18M9 15h6" />
+            </svg>
+          </div>
+          <h2 id="ce-vazio-titulo">Nenhum cronograma disponível</h2>
+          <p>{ehTecnico ? 'Nenhuma atividade de execução em aberto atribuída a você.' : 'Nenhum projeto ativo com atividades de execução em aberto.'}</p>
+        </section>
+      )}
 
       {emExecucao.length > 0 && <>
         {/* 1. uma faixa por projeto */}
