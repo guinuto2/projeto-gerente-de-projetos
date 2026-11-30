@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '../state/ToastContext';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Fase, Gate } from '../types/models';
 import { usePortal } from '../state/PortalContext';
 import { usePapel } from '../state/PapelContext';
@@ -27,6 +27,8 @@ import { AbaDashboard } from '../components/projeto/abas/AbaDashboard';
 import { ListaAtividadesTecnico } from '../components/projeto/ListaAtividadesTecnico';
 import { AbaAcompanhamento } from '../components/projeto/abas/AbaAcompanhamento';
 import { ExportarCronograma } from '../components/projeto/ExportarCronograma';
+import { AbaTarefasPatrocinador } from '../components/projeto/abas/AbaTarefasPatrocinador';
+import { ehPatrocinador } from '../lib/patrocinadores';
 
 export function ProjetoPage() {
   const { codigo = '', aba = '' } = useParams();   // sem aba no endereço: cada perfil abre na sua aba inicial
@@ -39,12 +41,18 @@ export function ProjetoPage() {
   const { podeVer } = useProjetosVisiveis();
   const [faseSel, setFaseSel] = useState<Fase | null>(null);
   const [gateAberto, setGateAberto] = useState<string | null>(null);
-  useEffect(() => { setFaseSel(null); window.scrollTo(0, 0); }, [codigo]);
+  // ?fase=execucao no endereço (vindo da página Cronogramas): o ciclo de vida abre com a Execução marcada
+  const [buscaEndereco] = useSearchParams();
+  const faseDoEndereco = buscaEndereco.get('fase') === 'execucao' ? 'Execução' as Fase : null;
+  useEffect(() => { setFaseSel(faseDoEndereco); window.scrollTo(0, 0); }, [codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (faseDoEndereco) setFaseSel(faseDoEndereco); }, [faseDoEndereco]);
 
   const p = dados.projetos.find(x => x.codigo === codigo);
   if (!p || !podeVer(p)) return <main className="main"><Vazio>{!p ? `Projeto "${codigo}" não encontrado.` : p.situacaoCadastro === 'Rascunho' ? 'Este projeto ainda é um rascunho do PMO.' : papel === 'Cliente' ? 'Este projeto não é do seu órgão.' : 'Você não faz parte da equipe deste projeto.'} <Link to="/">Voltar ao portfólio</Link></Vazio></main>;
 
+  const patrocinador = ehPatrocinador(papel);
   const abas: Aba[] = [
+    ...(patrocinador ? [{ id: 'tarefas', rotulo: 'Tarefas', contagem: (dados.atividades[p.codigo] || []).filter(a => !a.pai).length }] : []),
     { id: 'cronograma', rotulo: papel === 'Técnico' ? 'Cronograma' : 'Ciclo de vida', contagem: macro(dados, p.codigo).length },
     ...(papel === 'Técnico' ? [{ id: 'tarefas', rotulo: 'Tarefas', contagem: (dados.atividades[p.codigo] || []).filter(a => a.pai && a.lancada !== false && a.status !== 'Concluído' && a.status !== 'Cancelado').length }] : []),
     { id: 'dashboard', rotulo: 'Dashboard' },
@@ -64,9 +72,11 @@ export function ProjetoPage() {
     { id: 'painel', rotulo: 'Dashboard' },
     { id: 'cronograma', rotulo: 'Cronograma' }
   ];
-  const abasVisiveis = papel === 'Cliente' ? ABAS_CLIENTE : papel === 'Técnico' ? abas.filter(a => !OCULTAS_TECNICO.includes(a.id)) : abas;
+  const OCULTAS_PATROCINADOR = ['dashboard', 'riscos', 'escopo'];
+  const abasVisiveis = papel === 'Cliente' ? ABAS_CLIENTE : papel === 'Técnico' ? abas.filter(a => !OCULTAS_TECNICO.includes(a.id)) :
+    patrocinador ? abas.filter(a => !OCULTAS_PATROCINADOR.includes(a.id)) : abas;
   const abaPedida = aba === 'decisoes' ? 'pendencias' : aba;   // links antigos da aba Decisões
-  const abaAtiva = abasVisiveis.some(a => a.id === abaPedida) ? abaPedida : (papel === 'Técnico' ? 'tarefas' : papel === 'Cliente' ? 'atividades' : 'cronograma');
+  const abaAtiva = abasVisiveis.some(a => a.id === abaPedida) ? abaPedida : (patrocinador || papel === 'Técnico' ? 'tarefas' : papel === 'Cliente' ? 'atividades' : 'cronograma');
   const irAba = (id: string) => navegar(`/projeto/${encodeURIComponent(p.codigo)}/${id}`);
   const selecionarFase = (f: Fase | null) => { setFaseSel(f); if (abaAtiva !== 'cronograma') irAba('cronograma'); };
   const criadoPorMim = !!p?.criadoPor && [usuario, meuEmail].some(x => x && x.toLowerCase() === p.criadoPor!.toLowerCase());
@@ -75,7 +85,7 @@ export function ProjetoPage() {
   const gateEmDecisao = gateAberto ? p.fases.find(g => g.gate === gateAberto) : undefined;
 
   return (
-    <main className="main" style={{ gap: 20 }}>
+    <main className={`main${patrocinador ? ' projetoPatrocinador' : papel === 'PMO' ? ' projetoPmo' : ''}`} style={{ gap: patrocinador ? 10 : 20 }}>
       <div className="linha">
         <div className="migalha"><Link to="/">Central Systech</Link> › <Link to="/">Projetos</Link> › {p.codigo}</div>
         {fonte.modo === 'piloto' && <span className="selo">Piloto · datas fictícias</span>}
@@ -111,14 +121,14 @@ export function ProjetoPage() {
       ))}
       <CabecalhoProjeto projeto={p} />
       {papel === 'PMO' && <IndicadoresProjeto projeto={p} />}
-      {papel !== 'Técnico' && papel !== 'Cliente' && <CicloVida projeto={p} faseSel={faseSel} aoSelecionar={selecionarFase} aoDecidir={decidir} />}
+      {(papel === 'PMO' || patrocinador) && <CicloVida projeto={p} faseSel={faseSel} aoSelecionar={selecionarFase} aoDecidir={decidir} />}
       <section className="card">
-        <Abas abas={abasVisiveis} ativa={abaAtiva} aoMudar={irAba} direita={<ExportarCronograma projeto={p} />} />
+        <Abas abas={abasVisiveis} ativa={abaAtiva} aoMudar={irAba} direita={patrocinador ? undefined : <ExportarCronograma projeto={p} />} />
         <div className="painelAba">
           {abaAtiva === 'cronograma' && <AbaCronograma projeto={p} faseSel={faseSel} limparFase={() => setFaseSel(null)} />}
           {abaAtiva === 'atividades' && <AtividadesCliente projeto={p} />}
           {abaAtiva === 'painel' && <DashboardCliente projeto={p} />}
-          {abaAtiva === 'tarefas' && <ListaAtividadesTecnico projeto={p} />}
+          {abaAtiva === 'tarefas' && (patrocinador ? <AbaTarefasPatrocinador projeto={p} /> : <ListaAtividadesTecnico projeto={p} />)}
           {abaAtiva === 'dashboard' && <AbaDashboard projeto={p} />}
           {abaAtiva === 'riscos' && <AbaRiscos projeto={p} />}
           {abaAtiva === 'pendencias' && (

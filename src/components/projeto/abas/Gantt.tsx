@@ -5,7 +5,7 @@ import { usePortal } from '../../../state/PortalContext';
 import { estadoFase, macro } from '../../../lib/calculos';
 import { classeEquipe, FASES, SELO_STATUS } from '../../../lib/constantes';
 import { dia, dm, dma, iso } from '../../../lib/datas';
-import { diasCorridos, marcasCronograma } from '../../../lib/escalaCronograma';
+import { diasCorridos, marcasCronograma, rotulosEixo } from '../../../lib/escalaCronograma';
 import { Selo } from '../../ui/Selo';
 import { TEMA } from '../../../lib/tema';
 import { DicaAtividade } from './DicaAtividade';
@@ -49,6 +49,7 @@ export function Gantt(props: Props) {
     const ini = dia(datas[0])!, fim = dia(datas[datas.length - 1])!;
     ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7));
     fim.setDate(fim.getDate() + 3);
+    fim.setDate(fim.getDate() + (6 - ((fim.getDay() + 6) % 7)));   // até o domingo: a última marca semanal tem espaço para o rótulo
     const inicio = iso(ini), termino = iso(fim);
     const total = Math.max(1, diasCorridos(inicio, termino));
     return { ini: inicio, fim: termino, total, marcas: marcasCronograma(inicio, termino) };
@@ -86,7 +87,9 @@ export function Gantt(props: Props) {
       <div className="gantt">
         <div className="grow ghead">
           <div className="gcel">{props.plano ? <span className="gnome">Tarefa</span> : <><span className="gcod">Cód.</span><span className="gnome">Atividade</span><span>Equipe</span></>}</div>
-          <div className="gtl">{escala.marcas.map(m => <span key={m.data} className={`gsemL${pos(m.data) > 92 ? ' final' : ''}`} title={dma(m.data)} style={{ left: `${pos(m.data)}%` }}>{m.rotulo}</span>)}</div>
+          <div className="gtl">{rotulosEixo(escala.marcas.map(m => ({ ...m, x: pos(m.data) }))).map(m => (
+            <span key={m.data} className={`gsemL${m.final ? ' final' : ''}`} title={dma(m.data)} style={{ left: `${m.x}%` }}>{m.mostrar ? m.rotulo : ''}</span>
+          ))}</div>
         </div>
         {props.plano && props.plano.map(t => (
           <div key={t.codigo} className={`grow gclick prazo-${situacaoPrazo(t, hoje) || 'ok'}`} role="button" tabIndex={0} onClick={() => aoAbrir(t.codigo)} onKeyDown={e => { if (e.key === 'Enter') aoAbrir(t.codigo); }}>
@@ -157,3 +160,4 @@ export function Gantt(props: Props) {
     </div>
   );
 }
+

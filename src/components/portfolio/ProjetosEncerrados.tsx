@@ -17,7 +17,7 @@ export function ProjetosEncerrados({ projetos }: { projetos: Projeto[] }) {
     <section className="card" id="encerrados">
       <button type="button" className="secaoToggle" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>
         <span className="h3">Projetos encerrados <span className="cnt">{lista.length}</span></span>
-        <span aria-hidden="true">{aberto ? '▾' : '▸'}</span>
+        <svg className={`secaoSeta ${aberto ? 'aberta' : ''}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {aberto && (lista.length ? (
         <div className="twrap" style={{ margin: '0 20px 20px' }}>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Projeto } from '../../../types/models';
+import type { Fase, Projeto } from '../../../types/models';
 import { usePortal } from '../../../state/PortalContext';
 import { useToast } from '../../../state/ToastContext';
 import { dm } from '../../../lib/datas';
@@ -7,10 +7,10 @@ import { Mensagem } from '../../ui/Mensagem';
 import { avisoSobrecarga, tarefasNoPeriodo } from '../../../lib/validacoes';
 
 /** Faixa "N tarefas em preparação" no cronograma do PMO, com a janela para escolher e lançar para os técnicos. */
-export function LancarTarefas({ projeto: p }: { projeto: Projeto }) {
+export function LancarTarefas({ projeto: p, fase }: { projeto: Projeto; fase?: Fase }) {
   const { dados, lancarTarefas, tarefasGravaveis } = usePortal();
   const toast = useToast();
-  const pendentes = (dados.atividades[p.codigo] || []).filter(a => a.pai && a.lancada === false && a.status !== 'Cancelado')
+  const pendentes = (dados.atividades[p.codigo] || []).filter(a => a.pai && a.lancada === false && a.status !== 'Cancelado' && (!fase || a.fase === fase))
     .sort((x, y) => x.codigo.localeCompare(y.codigo, 'pt-BR', { numeric: true }));
   const [aberto, setAberto] = useState(false);
   const [marcadas, setMarcadas] = useState<string[]>([]);

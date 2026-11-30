@@ -1,0 +1,489 @@
+/*
+ * Tema "mesa de controle" (Proposta A do protótipo do portfólio).
+ * Só aparência: cores, letra, cantos, a navegação na lateral e o resumo do portfólio numa faixa.
+ * Nenhuma regra muda o que a tela faz.
+ *
+ * PARA VOLTAR AO VISUAL ANTERIOR: apague a linha `import './styles/tema-mesa-de-controle.css';` em src/main.tsx
+ * (e, se quiser, a fonte Public Sans em index.html).
+ */
+
+/* ---------- cores e letra ---------- */
+:root {
+  --sans: 'Public Sans', 'Segoe UI', Arial, sans-serif;
+  --titulo: 'Public Sans', 'Segoe UI', Arial, sans-serif;
+  /* códigos e números deixam de usar fonte de código: mesma letra, com algarismos de largura fixa */
+  --mono: 'Public Sans', 'Segoe UI', Arial, sans-serif;
+
+  --preto: #1D2125; --grafite: #343A42;
+  --vinho: #8C1D2A; --vinhoEsc: #6F1621; --vinhoClaro: #F6E8EA; --vinhoBorda: #DDB0B5;
+  --texto: #1D2125; --suave: #5A6370; --medio: #3F4650;
+  --borda: #DCE0E5; --borda2: #ECEEF1; --campo: #CBD1D8;
+  --fundo: #F4F5F7; --cinza: #F7F8FA;
+  --lateral: #23272D; --lateralTxt: #D3D8DF; --lateralSuave: #AEB6C0; --lateralAtivo: #343A42; --lateralLinha: #3A4048;
+  --raio: 6px;
+}
+:root[data-theme="dark"] {
+  --preto: #E7E9EC;
+  --lateral: #15181C; --lateralAtivo: #2A2F36; --lateralLinha: #2C3138;
+}
+body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.mono { font-variant-numeric: tabular-nums; }
+/* o editor de documentos da Wiki continua em fonte de código, onde ela ajuda */
+.wikiTextarea, textarea.ctl.wikiTextarea { font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace; }
+
+/* ---------- cantos, bordas e superfícies: discretos e iguais em tudo ---------- */
+.card, .kpi, .pcard, .modal, .drawer, .sinoCaixa, .menuCaixa, .tecGrupo { border-radius: var(--raio); box-shadow: none; }
+.btn { border-radius: var(--raio); }
+.selo, .sf { border-radius: 4px; padding: 3px 8px; }
+.tg { border-radius: 4px; }
+.h2 { font-weight: 700; letter-spacing: -0.01em; }
+.h3 { font-weight: 700; }
+
+/* ---------- filtros: abas sublinhadas no lugar das pílulas ---------- */
+.chip {
+  border: 0; border-radius: 0; background: transparent; color: #4A535E;
+  padding: 10px 12px; min-height: 40px; font-weight: 500;
+  border-bottom: 2px solid transparent; box-shadow: none;
+}
+.chip:hover { background: transparent; color: var(--texto); border-bottom-color: var(--campo); }
+.chip.on { background: transparent; color: var(--texto); font-weight: 600; border-bottom-color: var(--vinho); }
+:root[data-theme="dark"] .chip { color: var(--suave); background: transparent; border-color: transparent; }
+:root[data-theme="dark"] .chip.on { color: var(--texto); background: transparent; border-color: transparent; border-bottom-color: var(--vinho); }
+
+/* ---------- portfólio: os indicadores numa faixa única, com divisórias ---------- */
+/* o espaço de 1 px entre os indicadores é a própria divisória: funciona com 5, 3 ou 2 colunas */
+.kpis { gap: 1px; background: var(--borda2); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+.kpis .kpi { border: 0; border-radius: 0; background: var(--superficie); }
+/* Os dois perfis de patrocínio exibem três indicadores, sem colunas vazias. */
+.kpis.kpisPatrocinador { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* o último indicador ocupa o que sobrar da fileira (sem célula vazia) */
+@media (max-width: 1180px) { .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+2) { grid-column: span 2; } .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
+@media (max-width: 860px) {
+  .kpis.kpisPatrocinador { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+2), .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+1) { grid-column: auto; }
+  /* mesma força da regra acima e depois dela: em 2 colunas, o último ímpar ocupa a fileira inteira */
+  .kpis:not(.kpisTecnico) > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* indicador único do técnico: cartão normal */
+.kpis.kpisTecnico { gap: 16px; background: transparent; border: 0; border-radius: 0; overflow: visible; }
+.kpis.kpisTecnico .kpi { border: 1px solid var(--borda); border-radius: var(--raio); }
+.pnome { color: var(--texto); font-weight: 700; }
+.pcard:hover { border-color: var(--campo); }
+
+/* ---------- navegação: barra lateral escura no computador ---------- */
+.header { background: var(--lateral); border-bottom: 0; }
+.nav a { color: var(--lateralTxt); }
+.nav a.ativo { background: var(--lateralAtivo); box-shadow: none; color: #FFFFFF; }
+
+@media (min-width: 761px) {
+  /* o conteúdo abre espaço para a barra (só depois do login, quando o cabeçalho existe) */
+  #root:has(> .header) { padding-left: 240px; }
+  .header {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 240px; z-index: 30;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .headerIn {
+    max-width: none; margin: 0; min-height: 100%; box-sizing: border-box;
+    padding: 22px 14px 16px; gap: 18px 4px; flex-wrap: nowrap;
+    display: grid; align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto auto auto;
+    grid-template-areas: "aniversario" "logo" "nav" "data" "." "agenda" "sino" "usuario";
+  }
+  .logoAniversarioHeader { grid-area: aniversario; width: 150px; max-height: none; margin-left: 8px; order: 0; }
+  .logo { grid-area: logo; padding: 0 8px; gap: 10px; }
+  .marca { width: 28px; height: 28px; font-size: 11px; border-radius: 4px; }
+  .logoTxt { font-size: 14px; font-weight: 500; color: var(--lateralSuave); }
+  .menuBtn { display: none; }
+  .nav { grid-area: nav; flex-direction: column; flex-wrap: nowrap; gap: 2px; min-width: 0; }
+  .nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: var(--raio); white-space: normal; }
+  .nav a:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+  .dataSimulada { grid-area: data; margin: 0 8px; white-space: normal; }
+  .menuUsuario { grid-area: usuario; margin-left: 0; min-width: 0; }
+  .agendaCab { grid-area: agenda; padding-top: 12px; }
+  .sino:not(.agendaCab) { grid-area: sino; }
+  /* uma linha acima da agenda, dos avisos e do usuário */
+  .headerIn::after { content: ''; grid-row: 6; grid-column: 1 / -1; align-self: start; height: 1px; background: var(--lateralLinha); pointer-events: none; }
+  .headerIn { row-gap: 2px; }
+  .headerIn > .logoAniversarioHeader { margin-bottom: 6px; }
+  .headerIn > .logo { margin-bottom: 22px; }
+  /* agenda e avisos: linha com ícone, texto e contador */
+  .header .sinoBtn {
+    width: 100%; height: 44px; border: 0; border-radius: var(--raio); background: transparent; color: var(--lateralTxt);
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px; font: inherit; font-size: 14px;
+  }
+  .header .sinoBtn:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+  .header .rotuloLateral { display: inline; flex: 1; text-align: left; }
+  .header .sinoN { position: static; margin-left: auto; min-width: 0; height: auto; padding: 1px 7px; border: 0; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+  .header .agendaN { background: #2D5F8A; }
+  .header .soLateral { display: inline; }
+  /* usuário: avatar, nome e perfil */
+  .header .btnMenu { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: var(--raio); background: transparent; color: #FFFFFF; text-align: left; }
+  .header .btnMenu:hover { background: rgba(255, 255, 255, 0.06); }
+  .header .btnMenuTxt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; flex: 1; }
+  .header .btnMenuNome { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header .btnMenuPerfil { font-size: 12px; color: var(--lateralSuave); }
+  .header .btnMenu .seta { color: var(--lateralSuave); }
+  /* o perfil já aparece no rodapé: a sigla quadrada sai da barra */
+  .header .marca { display: none; }
+  .header .logo { padding: 0 8px; }
+  .header .logoTxt { font-size: 13px; display: block; }
+  /* menu com ícones */
+  .nav a { gap: 12px; }
+  .navIco { flex-shrink: 0; opacity: .9; }
+  /* caixas que abrem a partir da barra: ao lado dela, de baixo para cima */
+  .header .sinoCaixa, .header .menuCaixa {
+    position: fixed; left: 248px; right: auto; top: auto; bottom: 16px; transform: none;
+    max-height: calc(100vh - 32px);
+  }
+  .header .menuCaixa { min-width: 280px; }
+  /* elementos que "grudam" no topo ao rolar: sem o cabeçalho no topo, encostam mais em cima */
+  .wikiLado { top: 20px; }
+}
+
+/* ---------- celular: barra no topo (como antes), nas cores novas ---------- */
+@media (max-width: 760px) {
+  .header { border-bottom: 0; }
+}
+
+/* textos que só existem na barra lateral do computador */
+.rotuloLateral, .soLateral, .btnMenuTxt { display: none; }
+.navIco { display: inline-block; vertical-align: -3px; margin-right: 8px; }
+@media (min-width: 761px) { .nav a .navIco { margin-right: 0; } }
+
+/* ---------- portfólio no formato do protótipo ---------- */
+.portfolioTopo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.portfolioTitulo { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.01em; }
+.portfolioApoio { margin: 4px 0 0; font-size: 14px; color: var(--suave); }
+.portfolioNovo { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; text-decoration: none; }
+.portfolioBarra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; border-bottom: 1px solid var(--borda); }
+.portfolioBarra .chip { margin-bottom: -1px; }
+.portfolioBarra .h2 { padding: 10px 0; }
+.portfolioBusca { display: flex; align-items: center; gap: 8px; flex: 0 1 300px; min-height: 40px; margin-bottom: 6px; padding: 0 12px; background: var(--superficie); border: 1px solid var(--campo); border-radius: var(--raio); color: var(--suave); }
+.portfolioBusca:focus-within { border-color: var(--vinho); }
+.portfolioBusca input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 14px; color: var(--texto); }
+
+.ptabelaCaixa { overflow-x: auto; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); }
+.ptabela { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; }
+.ptabela th { text-align: left; padding: 12px; font-size: 12.5px; font-weight: 600; color: var(--suave); border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.ptabela td { padding: 16px 12px; vertical-align: top; border-bottom: 1px solid var(--borda2); }
+.ptabela tr:last-child td { border-bottom: 0; }
+.ptabela th:first-child, .ptabela td:first-child { padding-left: 16px; }
+.ptabela th:last-child, .ptabela td:last-child { padding-right: 16px; }
+.ptLink { display: flex; flex-direction: column; gap: 2px; text-decoration: none; color: var(--texto); }
+.ptabela .ptLink:hover { color: var(--texto); text-decoration: none; }
+.ptCod { font-weight: 700; }
+.ptNome { line-height: 1.4; }
+.ptMeta { display: block; margin-top: 4px; font-size: 12.5px; color: var(--suave); }
+.ptCelProjeto { min-width: 260px; }
+.ptFases { display: flex; gap: 3px; margin-top: 4px; }
+.ptFases i { width: 16px; height: 6px; background: var(--borda); }
+.ptFases i.feita { background: var(--suave); }
+.ptFases i.atual { background: var(--vinho); }
+.ptFaseNome { display: block; margin-top: 6px; font-size: 13px; }
+.ptFarol { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ptFarol i { width: 10px; height: 10px; border-radius: 50%; }
+.ptCelAvanco { min-width: 110px; }
+.ptPct { display: block; font-weight: 600; }
+.ptBarra { display: block; margin-top: 6px; height: 4px; background: var(--borda2); }
+.ptBarra span { display: block; height: 4px; background: var(--texto); }
+.ptAtencao { font-size: 13px; line-height: 1.5; white-space: nowrap; }
+.ptAtencao span { display: block; color: var(--suave); }
+.ptAtencao .alerta { color: #B42318; font-weight: 600; }
+.ptAtencao .aviso { color: #8A5A0B; font-weight: 600; }
+.ptCelMarco { font-size: 13.5px; min-width: 180px; }
+.ptCelMarco span { display: block; color: var(--medio); }
+.ptCelMarco .ptData { font-weight: 600; color: var(--texto); }
+:root[data-theme="dark"] .ptAtencao .alerta { color: #F08C80; }
+:root[data-theme="dark"] .ptAtencao .aviso { color: #E2B866; }
+
+/* coluna da direita: datas no formato "15 out", gate em destaque, sem a faixa vermelha das atrasadas */
+.mItem .mData { min-width: 52px; font-weight: 600; color: var(--texto); font-variant-numeric: tabular-nums; }
+.mItem.mGate .mData { color: var(--vinho); }
+.mItem.mGate .mTit { font-weight: 700; }
+.card.atrasadas { border-top: 1px solid var(--borda); }
+.atalhoAtualizar { display: inline-block; margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--vinho); }
+
+/* ---------- portfólio: medidas do protótipo ---------- */
+@media (min-width: 1101px) {
+  .aside { width: 300px; }
+  .portfolioBarra { flex-wrap: nowrap; }
+}
+.portfolioBarra .chips { flex: 1 1 auto; min-width: 0; gap: 0; }
+.portfolioBusca { flex: 0 0 230px; }
+.ptabela { min-width: 760px; }
+.ptCelProjeto { min-width: 220px; }
+.ptCelMarco { min-width: 150px; }
+.lista > .atalhoAtualizar { border-top: 0; padding: 6px 0 0; }
+.secaoToggle:hover { background: var(--cinza); }
+.ptabela { min-width: 720px; }
+.ptabela td { padding: 14px 10px; }
+.ptabela th { padding: 12px 10px; }
+.ptAtencao { white-space: normal; min-width: 120px; }
+.ptCelProjeto { min-width: 200px; }
+.ptCelAvanco { min-width: 90px; }
+/* Patrocinadores: Projeto, Fase, Arquiteto responsável e Avanço. */
+.ptabela.ptabelaPatrocinador { min-width: 880px; table-layout: fixed; }
+.ptabelaPatrocinador th:nth-child(1) { width: 34%; }
+.ptabelaPatrocinador th:nth-child(2) { width: 16%; }
+.ptabelaPatrocinador th:nth-child(3) { width: 19%; }
+.ptabelaPatrocinador th:nth-child(4) { width: 31%; }
+.ptabelaPatrocinador th { text-align: center; }
+.ptabelaPatrocinador th:first-child { text-align: left; }
+.ptabelaPatrocinador td { vertical-align: middle; text-align: center; }
+/* Recupera o alinhamento original da coluna Projeto; Fase e Avanço seguem centralizadas. */
+.ptabelaPatrocinador .ptCelProjeto { min-width: 220px; overflow-wrap: anywhere; text-align: left; }
+.ptabelaPatrocinador .ptLink { align-items: flex-start; }
+.ptabelaPatrocinador .ptMeta { text-align: left; }
+.ptabelaPatrocinador .ptFases { justify-content: center; }
+.ptabelaPatrocinador .ptCelArquiteto { overflow-wrap: anywhere; }
+.ptabelaPatrocinador .ptCelAvanco { min-width: 210px; }
+.ptabelaPatrocinador .ptProgressoPatrocinador { max-width: 430px; margin-inline: auto; }
+/* Barra ampla com porcentagem ao lado, sem afetar o avanço compacto do PMO. */
+.ptProgressoPatrocinador { display: flex; align-items: center; gap: 12px; width: 100%; }
+.ptProgressoTrilha { display: block; flex: 1 1 160px; min-width: 95px; height: 14px; overflow: hidden; background: var(--borda2); border-radius: 2px; }
+.ptProgressoTrilha > span { display: block; height: 100%; background: var(--vinho); transition: width .2s ease; }
+.ptProgressoValor { flex: 0 0 44px; text-align: right; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--texto); }
+:root[data-theme="dark"] .ptProgressoTrilha > span { background: #D9848D; }
+@media (prefers-reduced-motion: reduce) {
+  .ptProgressoTrilha > span { transition: none; }
+}
+
+.ptCelMarco { min-width: 130px; }
+.ptAtencao { min-width: 110px; }
+.portfolioBusca { flex: 0 0 260px; }
+
+/* Portfólio PMO: destaque de toda a linha, sem sublinhar o nome do projeto. */
+.ptabela tr.ptLinha { cursor: pointer; }
+.ptabela tr.ptLinha > td { transition: background-color .15s ease; }
+.ptabela tr.ptLinha:hover > td,
+.ptabela tr.ptLinha:focus-within > td { background: #F6E8EA; }
+:root[data-theme="dark"] .ptabela tr.ptLinha:hover > td,
+:root[data-theme="dark"] .ptabela tr.ptLinha:focus-within > td { background: #35272D; }
+@media (prefers-reduced-motion: reduce) {
+  .ptabela tr.ptLinha > td { transition: none; }
+}
+
+/* ---------- barra de navegação com o mesmo fundo da tela de login ---------- */
+:root, :root[data-theme="dark"] {
+  --lateral: #0B0C0F;
+  --lateralAtivo: rgba(255, 255, 255, 0.09);
+  --lateralLinha: rgba(255, 255, 255, 0.10);
+}
+.header {
+  background-color: #0B0C0F;
+  background-image:
+    radial-gradient(ellipse 140% 45% at 85% 100%, rgba(126, 24, 28, .27), transparent 72%),
+    radial-gradient(ellipse 120% 35% at 0% 0%, rgba(90, 29, 34, .22), transparent 65%),
+    linear-gradient(160deg, #111216 0%, #08090c 62%, #191013 100%);
+}
+@media (max-width: 760px) {
+  .header {
+    background-image:
+      radial-gradient(ellipse 65% 140% at 90% 100%, rgba(126, 24, 28, .27), transparent 72%),
+      linear-gradient(135deg, #111216 0%, #08090c 62%, #191013 100%);
+  }
+}
+
+/* contador da agenda: sem azul, neutro (o vinho fica para os avisos) */
+.agendaCab .agendaN, .header .agendaN { background: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
+.header .sinoN { white-space: nowrap; }
+.header .sinoN { display: inline-flex; align-items: center; gap: 3px; }
+
+/* ---------- projetos encerrados: sem pílula no contador, chevron fino ---------- */
+#encerrados .secaoToggle { padding: 14px 18px; min-height: 52px; }
+#encerrados .secaoToggle .h3 { display: inline-flex; align-items: baseline; gap: 8px; }
+#encerrados .secaoToggle .cnt {
+  background: transparent; border-radius: 0; padding: 0; margin-left: 0;
+  font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--suave);
+}
+#encerrados .secaoSeta { flex-shrink: 0; color: var(--suave); transition: transform .15s ease; }
+#encerrados .secaoSeta.aberta { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { #encerrados .secaoSeta { transition: none; } }
+
+/* ---------- tabelas: iguais à tabela do portfólio (cantos discretos, cabeçalho sem caixa-alta) ---------- */
+.twrap { border-radius: var(--raio); }
+.tbl th {
+  text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600;
+  background: transparent; color: var(--suave); border-bottom: 1px solid var(--borda);
+}
+.tbl tr:first-child td { border-top: 0; }
+.tbl tr.cl:hover td { background: var(--cinza); }
+#encerrados .twrap { background: var(--superficie); }
+
+/* encerrados: a tabela encosta nas bordas do cartão (sem caixa dentro de caixa) */
+#encerrados .twrap { margin: 0 !important; border: 0; border-top: 1px solid var(--borda2); border-radius: 0; }
+#encerrados .tbl th:first-child, #encerrados .tbl td:first-child { padding-left: 18px; }
+#encerrados .tbl th:last-child, #encerrados .tbl td:last-child { padding-right: 18px; }
+#encerrados > .sub, #encerrados > p { padding: 0 18px 16px; }
+/* selos de situação nas tabelas e listas: cantos discretos (mantêm a cor) */
+.stp { border-radius: 4px; }
+
+/* ---------- listas laterais do portfólio (Atrasadas, Em andamento): etiquetas sem fundo, só texto ---------- */
+.aside .lista .stp {
+  background: transparent !important; color: var(--suave) !important;
+  padding: 0; border-radius: 0; font-size: 12px; font-weight: 600;
+}
+.aside .lista .atrasoTag, .aside .lista .hojeTag {
+  background: transparent; padding: 0; border-radius: 0; margin-right: 8px; font-size: 12px; font-weight: 700;
+}
+.aside .lista .atrasoTag { color: #B42318; }
+.aside .lista .hojeTag { color: var(--vinho); }
+:root[data-theme="dark"] .aside .lista .atrasoTag { color: #F08C80; }
+:root[data-theme="dark"] .aside .lista .hojeTag { color: #E58A93; }
+
+/* Patrocinadores: o portfólio conserva a tabela no desktop e usa cartões legíveis
+   no celular. Nenhuma regra abaixo afeta a tabela ou o resumo do PMO. */
+.ptabelaPatrocinador .ptMetaMobile { display: none; }
+@media (max-width: 760px) {
+  .main.portfolioPatrocinador {
+    padding: 16px 14px calc(36px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
+  }
+  .portfolioPatrocinador .portfolioTopo { gap: 4px; }
+  .portfolioPatrocinador .portfolioTitulo { font-size: 24px; }
+  .portfolioPatrocinador .portfolioApoio { font-size: 12px; line-height: 1.4; }
+
+  /* Três indicadores em dois blocos compactos e uma faixa horizontal. */
+  .portfolioPatrocinador .kpis.kpisPatrocinador {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .portfolioPatrocinador .kpisPatrocinador > .kpi {
+    min-width: 0;
+    padding: 12px;
+  }
+  .portfolioPatrocinador .kpisPatrocinador .kpiR { font-size: 12px; line-height: 1.3; }
+  .portfolioPatrocinador .kpisPatrocinador .kpiV { font-size: 24px; margin-top: 3px; line-height: 1.2; }
+  .portfolioPatrocinador .kpisPatrocinador .kpiN { font-size: 11px; margin-top: 3px; line-height: 1.35; }
+  .portfolioPatrocinador .kpisPatrocinador > .kpi:last-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .portfolioPatrocinador .kpisPatrocinador > .kpi:last-child .kpiV { margin-top: 0; }
+  .portfolioPatrocinador .kpisPatrocinador > .kpi:last-child .kpiN { grid-column: 1 / -1; }
+
+  /* Busca primeiro, fases numa fileira rolável sem comprimir as opções. */
+  .portfolioPatrocinador .portfolioBarra { gap: 8px; border-bottom: 0; }
+  .portfolioPatrocinador .portfolioBusca {
+    order: -1;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    margin-bottom: 0;
+    min-height: 44px;
+  }
+  .portfolioPatrocinador .portfolioBarra .chips {
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    gap: 4px;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portfolioPatrocinador .portfolioBarra .chip {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+    padding: 10px 12px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  .portfolioPatrocinador .colMain { gap: 12px; }
+
+  /* Mantém a marcação semântica de tabela e os cabeçalhos para leitores de tela,
+     mas organiza suas linhas como cartões no viewport pequeno. */
+  .ptabelaCaixaPatrocinador { overflow: visible; background: transparent; border: 0; border-radius: 0; }
+  .ptabela.ptabelaPatrocinador,
+  .ptabelaPatrocinador tbody { display: block; width: 100%; min-width: 0; }
+  .ptabelaPatrocinador thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ptabelaPatrocinador tbody { display: grid; gap: 10px; }
+  .ptabelaPatrocinador tr.ptLinha {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+    overflow: hidden;
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+  }
+  .ptabelaPatrocinador .ptLinha > td {
+    display: block;
+    min-width: 0;
+    padding: 11px 14px;
+    text-align: left;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .ptabelaPatrocinador .ptLinha > .ptCelProjeto {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 14px 14px 12px;
+    border-bottom: 1px solid var(--borda2);
+  }
+  .ptabelaPatrocinador .ptCod { font-size: 12px; color: var(--vinho); }
+  .ptabelaPatrocinador .ptNome { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .ptabelaPatrocinador .ptMeta { display: none; }
+  .ptabelaPatrocinador .ptMetaMobile { display: block; margin-top: 5px; color: var(--suave); font-size: 12px; line-height: 1.35; }
+  .ptabelaPatrocinador .ptLinha > td:nth-child(2)::before,
+  .ptabelaPatrocinador .ptLinha > td:nth-child(3)::before,
+  .ptabelaPatrocinador .ptLinha > td:nth-child(4)::before {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--suave);
+  }
+  .ptabelaPatrocinador .ptLinha > td:nth-child(2)::before { content: 'Fase'; }
+  .ptabelaPatrocinador .ptLinha > td:nth-child(3)::before { content: 'Arquiteto responsável'; }
+  .ptabelaPatrocinador .ptLinha > td:nth-child(4)::before { content: 'Avanço'; }
+  .ptabelaPatrocinador .ptFases { justify-content: flex-start; margin-top: 1px; }
+  .ptabelaPatrocinador .ptFases i { width: 13px; }
+  .ptabelaPatrocinador .ptFaseNome { margin-top: 6px; font-size: 12px; }
+  .ptabelaPatrocinador .ptLinha > .ptCelArquiteto { font-size: 12px; line-height: 1.5; }
+  .ptabelaPatrocinador .ptLinha > .ptCelAvanco {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding-top: 12px;
+    padding-bottom: 14px;
+    background: var(--cinza);
+    border-top: 1px solid var(--borda2);
+  }
+  .ptabelaPatrocinador .ptProgressoPatrocinador { max-width: none; margin: 0; gap: 12px; }
+  .ptabelaPatrocinador .ptProgressoTrilha { min-width: 0; flex-basis: auto; height: 12px; }
+  .ptabelaPatrocinador .ptProgressoValor { font-size: 16px; }
+  .ptabelaPatrocinador tr.ptLinha:hover,
+  .ptabelaPatrocinador tr.ptLinha:focus-within { border-color: var(--vinhoBorda); }
+}
+
+/* ---------- cronogramas (Gantt) em todo o site: retos, como a página Cronogramas do PMO ---------- */
+.gwrap { border-radius: var(--raio); }
+.gbar, .gbase { border-radius: 0; }
+.gmarco { border-radius: 0; }
+.geq { border-radius: 3px; }
+.ghead { text-transform: none; letter-spacing: 0; font-size: 12.5px; background: transparent; border-bottom: 1px solid var(--borda); }
+.legenda i.pt { border-radius: 0; }
+.gateBox { border-radius: var(--raio); }
+
+/* ---------- cronogramas: barras levemente arredondadas (em todos: projeto, técnico/patrocinadores e PMO) ---------- */
+.gbar, .ceBarra, .ceBarraAtv { border-radius: 2px; }
+.gbase { border-radius: 1px; }
+.gmarco, .ceMarco { border-radius: 1px; }
+.legenda i.pt, .ceLegFeito, .ceLegFazer, .ceLegAtrasada, .ceLegSystech, .ceLegOutros { border-radius: 2px; }
+.ceLegMarco { border-radius: 1px; }
+.ceQuemBarra { border-radius: 2px; overflow: hidden; }

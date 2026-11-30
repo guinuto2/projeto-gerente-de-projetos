@@ -97,7 +97,7 @@ export function CicloVida({ projeto: p, faseSel, aoSelecionar, aoDecidir }: Prop
   return (
     <section className="card ciclo">
       <div className="linha" style={{ alignItems: 'baseline' }}>
-        <h2 className="h3" style={{ fontSize: 18 }}>Ciclo de vida do projeto</h2>
+        <h2 className="h3 cicloTitulo">Ciclo de vida do projeto</h2>
       </div>
       <div className="trilhaF">
         <div className="fcol">{botaoFase('Iniciação')}{losango('Iniciação')}</div>

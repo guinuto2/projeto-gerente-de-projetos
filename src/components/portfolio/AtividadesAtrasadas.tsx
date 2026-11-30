@@ -37,7 +37,7 @@ export function AtividadesAtrasadas() {
   return (
     <section className="card pad atrasadas">
       <div className="linha" style={{ alignItems: 'baseline' }}>
-        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas atrasadas' : 'Atividades atrasadas'}</h2>
+        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas atrasadas' : 'Atrasadas'}</h2>
         {itens.length > 0 && <span className="cnt">{itens.length}</span>}
       </div>
       <div className="lista" style={{ marginTop: 10 }}>
