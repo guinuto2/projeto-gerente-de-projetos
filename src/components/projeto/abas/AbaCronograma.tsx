@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { Fase, Projeto } from '../../../types/models';
 import { usePortal } from '../../../state/PortalContext';
 import { usePapel } from '../../../state/PapelContext';
@@ -26,10 +27,26 @@ export function AbaCronograma({ projeto, faseSel, limparFase }: Props) {
   const [editando, setEditando] = useState<string | null>(null);
   // o técnico não vê as tarefas que o PMO ainda não lançou
   const atividades = (dados.atividades[projeto.codigo] || []).filter(a => (papel !== 'Técnico' && papel !== 'Cliente') || lancadaParaTecnico(a));
+  // ?atividade=CÓDIGO no endereço (vindo da página Cronogramas): abre o painel dessa atividade
+  const [busca, setBusca] = useSearchParams();
+  const atividadeDoEndereco = busca.get('atividade');
+  useEffect(() => {
+    if (!atividadeDoEndereco) return;
+    const alvo = atividades.find(a => a.codigo === atividadeDoEndereco);
+    if (!alvo) return;
+    if (alvo.pai) setAbertos(s => ({ ...s, [alvo.pai]: true }));   // subatividade: mostra a principal aberta
+    setSubDe(undefined);
+    setEditando(alvo.codigo);
+  }, [atividadeDoEndereco, projeto.codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ao fechar o painel, a atividade sai do endereço (recarregar não reabre o painel)
+  const fecharPainel = () => {
+    setEditando(null); setSubDe(undefined);
+    if (atividadeDoEndereco) { const b = new URLSearchParams(busca); b.delete('atividade'); setBusca(b, { replace: true }); }
+  };
   const editor = editando && (
     <EditarAtividade key={editando + (subDe || '')} projeto={projeto} codigo={editando === 'nova' ? undefined : editando} faseInicial={faseSel}
       paiInicial={editando === 'nova' ? subDe : undefined}
-      aoFechar={() => { setEditando(null); setSubDe(undefined); }}
+      aoFechar={fecharPainel}
       aoCriarSubatividade={pai => setAbertos(s => ({ ...s, [pai]: true }))}
       aoNovaSubatividade={pai => { setSubDe(pai); setEditando('nova'); }} />
   );
@@ -51,7 +68,13 @@ export function AbaCronograma({ projeto, faseSel, limparFase }: Props) {
   const legenda: [string, string, number][] = [['Concluído', TEMA.concluido, 8], ['Em curso', TEMA.emCurso, 8], ['Atrasado', TEMA.atrasado, 8], ['Baseline', TEMA.baseline, 3]];
   return (
     <>
-      {(aberto && pode('gerenciarAtividades')) && <LancarTarefas projeto={projeto} />}
+      {(aberto && pode('gerenciarAtividades')) && <LancarTarefas projeto={projeto} fase={faseSel ?? undefined} />}
+      {faseSel && (
+        <div className="msg info linha" style={{ marginBottom: 12 }}>
+          <span>Mostrando só a fase {faseSel}.</span>
+          <button type="button" className="btn pq" onClick={limparFase}>Mostrar todas</button>
+        </div>
+      )}
       <div className="linha" style={{ marginBottom: 14 }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {(aberto && pode('gerenciarAtividades')) && <button type="button" className="btn pri pq" onClick={() => setEditando('nova')}>+ Nova atividade</button>}
@@ -62,12 +85,6 @@ export function AbaCronograma({ projeto, faseSel, limparFase }: Props) {
           <span><i style={{ width: 2, height: 14, background: TEMA.vinho, display: 'inline-block' }} />Hoje ({dm(hoje)})</span>
         </div>
       </div>
-      {faseSel && (
-        <div className="msg info linha" style={{ marginBottom: 12 }}>
-          <span>Mostrando só a fase {faseSel}.</span>
-          <button type="button" className="btn pq" onClick={limparFase}>Mostrar todas</button>
-        </div>
-      )}
       <Gantt projeto={projeto} atividades={atividades} abertos={abertos} aoAlternar={setAbertos} aoAbrir={c => setEditando(c)}
         filtro={a => (equipe === 'Todas' || a.equipe === equipe) && (!faseSel || a.fase === faseSel)} />
       <p className="sub" style={{ marginTop: 10 }}>

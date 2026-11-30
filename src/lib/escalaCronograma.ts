@@ -41,3 +41,17 @@ export function marcasCronograma(inicio: string, fim: string): MarcaCronograma[]
   }
   return marcas;
 }
+
+/**
+ * Rótulos do eixo de datas sem sobreposição: um rótulo ocupa cerca de 6% da largura do eixo.
+ * O último, se não couber à direita, é empurrado para a esquerda; se assim cobriria o anterior, não é escrito (a linha fica).
+ */
+export function rotulosEixo<T extends { x: number }>(marcas: T[], largura = 6): (T & { final: boolean; mostrar: boolean })[] {
+  return marcas.map((m, i) => {
+    const naoCabe = 100 - m.x < largura;
+    const anterior = i > 0 ? marcas[i - 1].x : -Infinity;
+    const final = naoCabe;
+    const mostrar = !naoCabe || m.x - anterior >= 2 * largura;
+    return { ...m, final, mostrar };
+  });
+}

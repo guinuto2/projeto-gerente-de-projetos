@@ -1,5 +1,16 @@
 # Central Systech — v4.8 (React)
 
+**Visual "mesa de controle" (Proposta A)** — só aparência, nenhuma funcionalidade alterada:
+navegação na barra lateral escura com ícones, agenda, avisos e usuário (no celular continua a barra no topo com o menu),
+letra Public Sans com números alinhados, indicadores numa faixa única, filtros como abas sublinhadas e cantos discretos.
+No portfólio do PMO, os projetos aparecem numa tabela (a linha inteira abre o projeto), com o topo "Portfólio" e o botão
+"Novo projeto"; os demais perfis continuam com os cartões. Estilo em `src/styles/tema-mesa-de-controle.css`.
+**Para voltar ao visual anterior por completo**, desfaça no Git as alterações destes arquivos:
+`src/main.tsx`, `index.html`, `src/components/layout/Cabecalho.tsx`, `AgendaCabecalho.tsx`, `Sino.tsx`,
+`src/pages/PortfolioPage.tsx`, `src/components/portfolio/EmAndamento.tsx`, `ProximosMarcos.tsx`, `AtividadesAtrasadas.tsx`,
+e apague `src/styles/tema-mesa-de-controle.css` e `src/components/portfolio/TabelaProjetos.tsx`.
+(Apagar só a linha do tema em `src/main.tsx` volta as cores e a letra, mas mantém a tabela e a barra.)
+
 **v4.8 — Agenda do Outlook/Teams**
 - Cabeçalho: botão de agenda (ao lado do sino) com os compromissos de hoje e dos próximos 7 dias, da agenda do Outlook de
   quem está logado — a mesma do Teams. Mostra "Entrar no Teams", "Abrir no Outlook" e, nos compromissos criados pelo portal,

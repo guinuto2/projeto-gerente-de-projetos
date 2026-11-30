@@ -199,10 +199,10 @@ export function AtualizacaoPage() {
           {ehTecnico && pode('criarSubatividade') && <button type="button" className="btn pri" disabled={!temProjetoAtivo} title={temProjetoAtivo ? undefined : motivoSemProjeto} onClick={() => setNovaSubLivre(true)}>+ Nova tarefa</button>}
           {papel === 'PMO' && (
             <div className="atvVisao" role="group" aria-label="Visualização das atividades">
-              <button type="button" className={`atvVisaoBotao ${!kanbanAtivo ? 'on' : ''}`}
-                aria-pressed={!kanbanAtivo} onClick={() => setVisao('lista')}>Lista</button>
               <button type="button" className={`atvVisaoBotao ${kanbanAtivo ? 'on' : ''}`}
                 aria-pressed={kanbanAtivo} onClick={() => setVisao('kanban')}>Kanban</button>
+              <button type="button" className={`atvVisaoBotao ${!kanbanAtivo ? 'on' : ''}`}
+                aria-pressed={!kanbanAtivo} onClick={() => setVisao('lista')}>Lista</button>
             </div>
           )}
         </div>

@@ -7,6 +7,7 @@ import { faseAtual } from '../lib/calculos';
 import { FASES } from '../lib/constantes';
 import { IndicadoresPortfolio } from '../components/portfolio/IndicadoresPortfolio';
 import { CardProjeto } from '../components/portfolio/CardProjeto';
+import { TabelaProjetos } from '../components/portfolio/TabelaProjetos';
 import { ProximosMarcos } from '../components/portfolio/ProximosMarcos';
 import { EmAndamento } from '../components/portfolio/EmAndamento';
 import { AtividadesAtrasadas } from '../components/portfolio/AtividadesAtrasadas';
@@ -21,7 +22,8 @@ const FILTROS = ['Todas', ...FASES.filter(f => f !== 'Monitoramento'), 'Aguardan
 type Filtro = typeof FILTROS[number];
 
 export function PortfolioPage() {
-  const { dados, fonte } = usePortal();
+  const { dados, fonte, hoje } = usePortal();
+  const hojeExtenso = new Date(`${hoje}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
   const { projetos, encerrados, rascunhos, identidade } = useProjetosVisiveis();
   const { papel, pode } = usePapel();
   const [filtro, setFiltro] = useState<Filtro>('Todas');
@@ -33,18 +35,38 @@ export function PortfolioPage() {
 
   return (
     <>
-      <main className="main">
+      <main className={`main${ehPatrocinador(papel) ? ' portfolioPatrocinador' : ''}`}>
+        <div className="portfolioTopo">
+          <div>
+            <h1 className="portfolioTitulo">Portfólio</h1>
+            <p className="portfolioApoio">{fonte.modo === 'piloto' ? 'Piloto com datas fictícias. ' : ''}Hoje é {hojeExtenso}.</p>
+          </div>
+          {pode('criarProjeto') && (
+            <Link className="btn pri portfolioNovo" to="/novo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              Novo projeto
+            </Link>
+          )}
+        </div>
         {pode('excluirProjeto') && <PastasSemProjeto />}
         <IndicadoresPortfolio />
         <div className={`cols ${papel === 'Cliente' ? 'colsCheia' : ''}`}>
-          <section className="colMain">
-            <div className="linha">
-              <h2 className="h2" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>Projetos{fonte.modo === 'piloto' && <span className="selo">Piloto · datas fictícias</span>}</h2>
-              {papel !== 'Técnico' && papel !== 'Cliente' && <Chips rotulo="Filtrar por fase" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} />}
-            </div>
-{papel !== 'Cliente' && <input className="ctl" type="search" data-busca="" placeholder="Buscar por código, nome, cliente ou GP" aria-label="Buscar projeto"
-              value={busca} onChange={e => setBusca(e.target.value)} />}
-            <div className="grid2">{visiveis.map(p => <CardProjeto key={p.codigo} projeto={p} />)}</div>
+          <section className="colMain" aria-label="Projetos">
+            {papel !== 'Cliente' && (
+              <div className="portfolioBarra">
+                {papel !== 'Técnico' ? <Chips rotulo="Filtrar por fase" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} /> : <h2 className="h2">Projetos</h2>}
+                <label className="portfolioBusca">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                  <input type="search" data-busca="" placeholder="Código, nome, cliente ou GP" aria-label="Buscar projeto"
+                    value={busca} onChange={e => setBusca(e.target.value)} />
+                </label>
+              </div>
+            )}
+            {papel === 'Cliente' && <h2 className="h2">Projetos</h2>}
+            {/* PMO e patrocinadores usam a mesma tabela, com colunas específicas para cada perfil. */}
+            {papel === 'PMO' || ehPatrocinador(papel)
+              ? (visiveis.length > 0 && <TabelaProjetos projetos={visiveis} patrocinador={ehPatrocinador(papel)} />)
+              : <div className="grid2">{visiveis.map(p => <CardProjeto key={p.codigo} projeto={p} />)}</div>}
             {!visiveis.length && (
               <Vazio>
                 {papel === 'Técnico' && !projetos.length

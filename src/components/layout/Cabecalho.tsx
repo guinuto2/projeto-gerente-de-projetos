@@ -34,12 +34,12 @@ export function Cabecalho() {
         <button type="button" className="menuBtn" aria-label={menuAberto ? 'Fechar o menu' : 'Abrir o menu'} aria-expanded={menuAberto} aria-controls="menu-portal"
           onClick={() => setMenuAberto(v => !v)}>{menuAberto ? '✕' : '☰'}</button>
         <nav id="menu-portal" className={`nav ${menuAberto ? 'aberto' : ''}`} aria-label="Portal">
-          <NavLink to="/" end className={classe}>Portfólio</NavLink>
-          {pode('criarProjeto') && <NavLink to="/novo" className={classe}>Novo projeto</NavLink>}
-          {papel !== 'Cliente' && <NavLink to="/cronogramas" className={classe}>Cronogramas</NavLink>}
-          {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe}>Atualizar status</NavLink>}
-          {papel === 'Técnico' && <NavLink to="/wiki" className={classe}>Wiki</NavLink>}
-          {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe}>Financeiro</NavLink>}
+          <NavLink to="/" end className={classe}><IconeNav nome="portfolio" />Portfólio</NavLink>
+          {pode('criarProjeto') && <NavLink to="/novo" className={classe}><IconeNav nome="novo" />Novo projeto</NavLink>}
+          <NavLink to="/cronogramas" className={classe}><IconeNav nome="cronogramas" />Cronograma de execução</NavLink>
+          {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe}><IconeNav nome="atualizar" />Atualizar status</NavLink>}
+          {papel === 'Técnico' && <NavLink to="/wiki" className={classe}><IconeNav nome="wiki" />Wiki</NavLink>}
+          {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe}><IconeNav nome="financeiro" />Financeiro</NavLink>}
         </nav>
         {config.dataSimulada && <span className="dataSimulada" title="config.js: dataSimulada">Data simulada · {config.dataSimulada.split('-').reverse().join('/')}</span>}
         {papel !== 'Cliente' && <AgendaCabecalho />}
@@ -85,6 +85,8 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
     <div className="menuUsuario" ref={caixa}>
       <button type="button" className="btnMenu" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)} title={nome}>
         <span className={`avatar ${piloto ? '' : 'on'}`}>{iniciais(nome)}</span>
+        {/* nome e perfil: só aparecem na barra lateral do computador */}
+        <span className="btnMenuTxt" aria-hidden="true"><span className="btnMenuNome">{nome}</span><span className="btnMenuPerfil">Perfil {papel}</span></span>
         <span className="seta" aria-hidden="true">▾</span>
       </button>
       {aberto && (
@@ -125,4 +127,17 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
       )}
     </div>
   );
+}
+
+/** Ícones do menu (só desenho; o texto do link continua o mesmo). */
+function IconeNav({ nome }: { nome: 'portfolio' | 'novo' | 'cronogramas' | 'atualizar' | 'wiki' | 'financeiro' }) {
+  const p = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: 'navIco' };
+  switch (nome) {
+    case 'portfolio': return <svg {...p}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>;
+    case 'novo': return <svg {...p}><path d="M12 5v14M5 12h14" /></svg>;
+    case 'cronogramas': return <svg {...p}><path d="M4 6h10M4 12h16M4 18h7" /></svg>;
+    case 'atualizar': return <svg {...p}><path d="M20 6 9 17l-5-5" /></svg>;
+    case 'wiki': return <svg {...p}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>;
+    default: return <svg {...p}><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>;
+  }
 }

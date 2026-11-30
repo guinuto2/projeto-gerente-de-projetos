@@ -17,7 +17,7 @@ const MAXIMO = 8;
 export function EmAndamento() {
   const { dados, hoje } = usePortal();
   const { projetos } = useProjetosVisiveis();
-  const { papel } = usePapel();
+  const { papel, pode } = usePapel();
   const aberta = (a: Atividade) => a.status !== 'Concluído' && a.status !== 'Cancelado';
   const noPeriodo = (a: Atividade) => !!a.inicio && !!a.termino && a.inicio <= hoje && a.termino >= hoje;
   // só as tarefas (subatividades) abertas, no prazo, que estão no período de hoje ou marcadas em andamento/bloqueadas
@@ -37,7 +37,7 @@ export function EmAndamento() {
   return (
     <section className="card pad">
       <div className="linha" style={{ alignItems: 'baseline' }}>
-        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas em andamento agora' : 'Atividades em andamento agora'}</h2>
+        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas em andamento agora' : 'Em andamento agora'}</h2>
         {itens.length > 0 && <span className="cnt">{itens.length}</span>}
       </div>
       <div className="lista" style={{ marginTop: 10 }}>
@@ -52,6 +52,7 @@ export function EmAndamento() {
           </Link>
         ))}
         {!itens.length && <div className="sub">Nenhuma tarefa em andamento hoje.</div>}
+        {papel !== 'Técnico' && pode('atualizarAtividade') && <Link to="/atualizar" className="atalhoAtualizar">Abrir Atualizar status</Link>}
         {itens.length > MAXIMO && <Link to="/cronogramas" className="sub" style={{ display: 'block', paddingTop: 8 }}>Ver todas ({itens.length}) nos cronogramas →</Link>}
       </div>
     </section>
