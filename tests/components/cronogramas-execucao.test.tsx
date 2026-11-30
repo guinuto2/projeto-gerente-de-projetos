@@ -59,6 +59,28 @@ for (const perfil of ['PMO', 'Patrocinador VMware', 'Patrocinador Geral', 'Técn
   });
 }
 
+test('cronograma distingue concluídas, em andamento (inclusive 0%) e atrasadas na legenda e nas barras', () => {
+  papelAtual = 'PMO';
+  const original = dados.atividades[projeto.codigo];
+  dados.atividades[projeto.codigo] = [
+    atividadeTeste({ codigo: '3.1', nome: 'Concluída', inicio: '2026-11-24', termino: '2026-12-05', status: 'Concluído', percentual: 100 }),
+    atividadeTeste({ codigo: '3.2', nome: 'Em andamento zero', inicio: '2026-11-24', termino: '2026-12-05', status: 'Em andamento', percentual: 0 }),
+    atividadeTeste({ codigo: '3.3', nome: 'Em andamento parcial', inicio: '2026-11-24', termino: '2026-12-05', status: 'Em andamento', percentual: 40 }),
+    atividadeTeste({ codigo: '3.4', nome: 'Atrasada', inicio: '2026-11-24', termino: '2026-11-26', status: 'Em andamento', percentual: 30 }),
+    atividadeTeste({ codigo: '3.5', nome: 'Planejada', inicio: '2026-11-24', termino: '2026-12-05', status: 'Planejado', percentual: 0 }),
+  ];
+  try {
+    const html = pagina();
+    assert.match(html, /class="ceLegFeito"[^>]*><\/i>Concluído/);
+    assert.match(html, /class="ceLegAndamento"[^>]*><\/i>Em execução/);
+    assert.match(html, /class="ceBarraAtv  concluida"/);
+    assert.equal((html.match(/class="ceBarraAtv  emAndamento"/g) || []).length, 2);
+    assert.match(html, /class="ceBarraAtv atrasada "/);
+    assert.match(html, /class="ceBarraAtv  "/);
+    assert.match(html, /class="ceBarraFeita" style="width:40%"/);
+  } finally { dados.atividades[projeto.codigo] = original; }
+});
+
 test('Técnico vê somente atividades e subatividades lançadas atribuídas a ele, em todas as seções', () => {
   papelAtual = 'Técnico';
   const original = dados.atividades[projeto.codigo];
