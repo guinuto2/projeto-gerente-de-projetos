@@ -837,7 +837,7 @@ span.btn.passada, span.btn.passada:hover { opacity: .65; cursor: default; backgr
 
 /* v3.87: celular */
 .menuBtn { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   /* cabeçalho em uma linha: sigla + nome, botão ☰ e iniciais; o menu abre por baixo */
   .headerIn { flex-wrap: nowrap !important; padding: 8px 14px !important; gap: 10px !important; min-height: 56px; position: relative; }
   .logoTxt { display: block !important; font-size: 15px; white-space: nowrap; }
@@ -925,7 +925,7 @@ span.btn.passada, span.btn.passada:hover { opacity: .65; cursor: default; backgr
 /* v4.4: caixa de texto do documento maior desde o início (quase a altura da tela) */
 textarea.ctl.wikiTextarea { min-height: max(640px, calc(100vh - 300px)); height: auto; font-size: 13.5px; }
 .wikiConteudo .wikiPrevia { min-height: max(640px, calc(100vh - 300px)); }
-@media (max-width: 760px) { textarea.ctl.wikiTextarea, .wikiConteudo .wikiPrevia { min-height: 60vh; } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { textarea.ctl.wikiTextarea, .wikiConteudo .wikiPrevia { min-height: 60vh; } }
 
 /* v4.5: sino de avisos */
 .sino { position: relative; flex-shrink: 0; order: 2; }
@@ -946,7 +946,7 @@ textarea.ctl.wikiTextarea { min-height: max(640px, calc(100vh - 300px)); height:
 .sinoTit { font-size: 13px; font-weight: 700; }
 .sinoDesc { font-size: 12.5px; color: var(--medio); line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sinoQuando { font-size: 11px; color: var(--suave); }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .sino { order: 2; }
   .menuBtn { order: 3; }
   .menuUsuario { order: 4; }
@@ -1050,9 +1050,9 @@ body:has(.entrada) { background: #08090c; }
 
 /* Selo de 20 anos no canto superior direito do portal após o login. */
 .logoAniversarioHeader { display: block; width: 146px; height: auto; max-height: 40px; object-fit: contain; flex-shrink: 0; order: 1; }
-@media (min-width: 761px) { .menuUsuario { order: 3; } }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) { .menuUsuario { order: 3; } }
 @media (max-width: 1100px) and (min-width: 761px) { .logoAniversarioHeader { margin-left: auto; } }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .logo { flex-grow: 0; }
   .logoTxt { display: none !important; }
   .logoAniversarioHeader { order: 1; margin-left: auto; width: clamp(77px, 23vw, 121px); max-height: 34px; }
@@ -1140,13 +1140,13 @@ body:has(.entrada) { background: #08090c; }
 .agendaDescricao { margin-top: 4px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--cinza); font-size: 13px; line-height: 1.45; white-space: pre-wrap; max-height: 140px; overflow: auto; font-weight: 400; }
 .agendaModo { border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; }
 .agendaHorario { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-top: 4px; }
-@media (max-width: 760px) { .agendaHorario { grid-template-columns: 1fr; } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .agendaHorario { grid-template-columns: 1fr; } }
 
 /* Atualizar status: o título da atividade tem largura limitada (quebra em 2 linhas) e não cola nos botões nem na linha de baixo */
 .tituloAtv { column-gap: 24px; row-gap: 10px; margin-bottom: 10px; }
 .tituloAtv h2 { flex: 1 1 320px; min-width: 0; max-width: 760px; overflow-wrap: anywhere; line-height: 1.25; }
 .tituloAtv .acoesAtv { flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; margin-top: 4px; }
-@media (max-width: 760px) { .tituloAtv .acoesAtv { justify-content: flex-start; } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .tituloAtv .acoesAtv { justify-content: flex-start; } }
 
 /* Tarefas do técnico: a linha é clicável (div com role=button, para poder ter o link da reunião dentro) */
 .tecLinha[role="button"] { cursor: pointer; text-align: left; }
@@ -1269,7 +1269,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .patTarefaKanbanCartoes { display: flex; flex-direction: column; gap: 10px; padding: 0; }
 .patTarefaKanbanCartao { min-width: 0; border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; background: var(--pat-tarefa-linha-fundo); transition: background .15s; }
 .patTarefaKanbanCartao:hover { background: var(--pat-tarefa-linha-hover); }
-.patTarefaKanbanCartao:focus-within, .patTarefaKanbanCartao:has(> .patTarefaKanbanBotao[aria-expanded="true"]) { border-color: var(--vinho); }
+.patTarefaKanbanCartao:has(:focus-visible), .patTarefaKanbanCartao:has(> .patTarefaKanbanBotao[aria-expanded="true"]) { border-color: var(--vinho); }
 .patTarefaKanbanBotao { display: flex; flex-direction: column; gap: 7px; width: 100%; min-width: 0; padding: 12px; text-align: left; background: transparent; color: var(--texto); border: 0; cursor: pointer; font: inherit; }
 .patTarefaKanbanBotao:focus-visible, .patTarefaKanbanSubBotao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
 .patTarefaKanbanNome { display: flex; align-items: baseline; gap: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
@@ -1290,7 +1290,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 :root[data-theme="dark"] .patResumo .alerta, :root[data-theme="dark"] .patTarefaKanbanPrazo .alerta { color: #F08C80; }
 :root[data-theme="dark"] .patTarefaKanbanColuna.col-atrasadas .patTarefaKanbanVazia { color: #7BD3A2; }
 @media (max-width: 1100px) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .patResumo { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: 1fr; } .patResumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .patTarefaKanban, .patTarefaKanban.semAtrasadas { grid-template-columns: 1fr; } .patResumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .patTarefaKanbanDetalhes { border-top: 1px solid var(--borda2); background: var(--cinza); }
 .patTarefaKanbanDetalhes .patTarefaDetalhes { padding: 11px 12px; }
 .patTarefaKanbanDetalhes .patTarefaSubtitulo { margin: 8px 12px; }
@@ -1525,7 +1525,7 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 .ceQuemBarra i.out { background: #C98A2B; }
 .ceQuemN { text-align: right; }
 .ceRodape { margin: 0; font-size: 12.5px; }
-@media (max-width: 760px) { .ceEvento { grid-template-columns: 84px minmax(0, 1fr); } .ceFim { grid-column: 2; text-align: left; } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) { .ceEvento { grid-template-columns: 84px minmax(0, 1fr); } .ceFim { grid-column: 2; text-align: left; } }
 /* atividades de cada projeto dentro das oito semanas */
 .ceBloco { border-bottom: 1px solid var(--borda); }
 .ceBloco:last-child { border-bottom: 0; }
