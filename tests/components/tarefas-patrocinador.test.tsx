@@ -90,7 +90,8 @@ test('Técnico e Cliente mantêm o botão Exportar cronograma', () => {
 test('subatividades são preparadas com progressos individuais, sem editar', () => {
   papelAtual = 'Patrocinador Geral';
   const html = renderToStaticMarkup(createElement(AbaTarefasPatrocinador, { projeto }));
-  assert.match(html, /aria-expanded="false"/);
+  // o cartão do kanban abre a consulta da tarefa (formato do Atualizar status, só leitura)
+  assert.match(html, /class="patTarefaKanbanBotao" aria-haspopup="dialog"/);
   assert.match(html, /2 subatividades/); // o resumo inclui as subatividades, que aparecem ao expandir a atividade
   assert.match(html, /role="progressbar"/);
 });
@@ -334,4 +335,20 @@ test('Kanban dos patrocinadores desconsidera subatividade concluída ao filtrar 
   // No kanban o filtro de situação não se aplica (a coluna vem da atividade principal); na Lista, sim.
   assert.match(componente, /agruparTarefasPatrocinador\(todas, hoje, '', visualizacao === 'lista' \? filtro : 'Todas', 'Todos', visualizacao === 'lista'\)/);
   assert.match(componente, /visiveis\.map\(\(\{ principal, subatividades \}\) =>/);
+});
+
+test('consulta da tarefa (cartão do kanban): tarefa e subatividades à esquerda, painel à direita, sem editar', () => {
+  papelAtual = 'Patrocinador Geral';
+  const { ConsultaTarefa } = require('../../src/components/projeto/ConsultaTarefa') as typeof import('../../src/components/projeto/ConsultaTarefa');
+  const html = renderToStaticMarkup(createElement(ConsultaTarefa, { projeto, codigo: '3.0', aoFechar: () => {} }));
+  assert.match(html, /role="dialog" aria-modal="true" aria-label="3\.0 · Configurar vCenter"/);
+  assert.match(html, /somente consulta/);
+  // a tarefa e as subatividades, como no Atualizar status
+  const lista = html.slice(html.indexOf('consultaLista'), html.indexOf('consultaPainel'));
+  for (const nome of ['Configurar vCenter', 'Instalar appliance', 'Validar integração']) assert.match(lista, new RegExp(nome));
+  assert.match(lista, /Subatividades <span class="cnt">2<\/span>/);
+  // painel: dados, documentos e acompanhamento
+  assert.match(html, /Acompanhamento/);
+  // nenhuma ação de edição ou atualização
+  assert.doesNotMatch(html, /Atualizar status|Editar atividade|Nova subatividade|Salvar|Enviar documento/);
 });

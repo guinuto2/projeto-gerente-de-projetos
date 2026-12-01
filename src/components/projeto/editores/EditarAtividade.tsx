@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { subatividadesParaNovoResponsavel } from '../../../lib/responsavel';
 import { useNavigate } from 'react-router-dom';
 import type { Atividade, Fase, NovaReuniao, Projeto, StatusAtividade } from '../../../types/models';
 import { usePortal } from '../../../state/PortalContext';
@@ -67,7 +68,8 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     descricao: existente?.descricao || '',
     observacao: existente?.observacao || '',
     causaAtraso: existente?.causaAtraso || '',
-    responsavel: existente?.responsavel || '',
+    // subatividade nova já começa com o técnico responsável pela atividade principal
+    responsavel: existente?.responsavel || principalInicial?.responsavel || '',
     predecessoras: existente?.predecessoras || ([] as string[]),
     horasPlanejadas: existente?.horasPlanejadas === undefined ? '' : String(existente.horasPlanejadas),
     dataReal: existente?.dataReal || '',
@@ -172,6 +174,12 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
       } else {
         await salvarAtividade(projeto.codigo, existente.codigo, campos);
         atv = { ...existente, ...campos };
+        // trocou o responsável da atividade principal: as subatividades que estavam com o anterior passam para o novo
+        if (!existente.pai) {
+          for (const sub of subatividadesParaNovoResponsavel(dados.atividades[projeto.codigo] || [], existente.codigo, existente.responsavel || '', f.responsavel)) {
+            await salvarAtividade(projeto.codigo, sub.codigo, { responsavel: f.responsavel });
+          }
+        }
       }
       if (vaiReunir) {
         try {

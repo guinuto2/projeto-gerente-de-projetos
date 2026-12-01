@@ -147,3 +147,34 @@ test('preparação de site e listas é reutilizada em carregamentos concorrentes
   await Promise.all([fonte.carregar(), fonte.carregar()]);
   assert.equal(eventos.filter(x => x.url === '/sites/tenant.example:/sites/TesteProjetos').length, 1);
 });
+
+test('rascunho: SharePoint preserva faturamento, parceiro, assinatura e telefone na criação e permite limpar datas e faturamento na edição', async () => {
+  const { fonte, eventos } = simularSharePoint();
+  const p = projetoTeste({ situacaoCadastro: 'Rascunho', modeloFaturamento: 'Edital', dataAssinatura: '2026-05-01', parceiro: 'Empresa externa', equipe: [{ nome: '', funcao: 'Parceiro', empresa: 'Empresa externa', email: '', telefone: '123' }] });
+  await fonte.criarProjeto({ projeto: p, atividades: [], riscos: [] });
+  const post = eventos.find(e => e.metodo === 'POST' && e.url.endsWith('/lists/projetos/items'))!;
+  const f = (post.dados as { fields: Record<string, unknown> }).fields;
+  assert.equal(f.ModeloFaturamento, 'Edital');
+  assert.equal(f.Parceiro, 'Empresa externa');
+  assert.equal(f.DataAssinatura, '2026-05-01T12:00:00Z');
+  assert.match(String(f.Equipe), /Parceiro \| Empresa externa \|  \| 123/);
+  await fonte.salvarProjeto({ ...p, _id: '11' }, { modeloFaturamento: '', inicio: '', terminoPrevisto: '', terminoBaseline: '' });
+  const patch = eventos.find(e => e.metodo === 'PATCH')!;
+  assert.deepEqual(patch.dados, { ModeloFaturamento: null, DataInicio: null, DataTerminoPrevista: null, DataTerminoBaseline: null });
+});
+
+test('SharePoint recebe status, percentual e lançamento do histórico na criação e na importação existente', async () => {
+  const { fonte, eventos } = simularSharePoint();
+  const p = projetoTeste({ _id: '11', situacaoCadastro: 'Ativo', fase: 'Iniciação' });
+  const a = atividadeTeste({ codigo: '3.1.1', pai: '3.1', status: 'Concluído', percentual: 100, lancada: true });
+  await fonte.criarProjeto({ projeto: p, atividades: [a], riscos: [] });
+  await fonte.criarAtividade(p, a);
+  const gravacoes = eventos.filter(e => e.metodo === 'POST' && e.url.endsWith('/lists/atividades/items'));
+  assert.equal(gravacoes.length, 2);
+  for (const g of gravacoes) {
+    const campos = (g.dados as { fields: Record<string, unknown> }).fields;
+    assert.equal(campos.Status, 'Concluído');
+    assert.equal(campos.Percentual, 100);
+    assert.equal(campos.Lancada, true);
+  }
+});

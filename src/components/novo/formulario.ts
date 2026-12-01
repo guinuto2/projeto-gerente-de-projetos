@@ -4,12 +4,13 @@ import { gerentesParaCadastro, tecnicoPorNome } from '../../lib/pessoas';
 import { dia, diasUteis, diaUtil, diferencaDiasCorridos, linhas, somarDiasCorridos, somarDiasUteis, hojeIso } from '../../lib/datas';
 import { CRONOGRAMA_SYSTECH, RISCOS_SYSTECH } from '../../lib/modeloSystech';
 import { NUMERO_FASE, codigoDaFase } from '../../lib/constantes';
+import { progressoImportado } from '../../lib/importarCronograma';
 
 const diaUtilIso = (s: string) => { const d = dia(s); return !!d && diaUtil(d); };
 
 export interface LinhaAtividade { codigo: string; nome: string; fase: Fase; equipe: string; inicio: string; termino: string; marco: boolean;
   /** vindos de um modelo de projeto */
-  horasPlanejadas?: number; predecessoras?: string[]; descricao?: string }
+  horasPlanejadas?: number; predecessoras?: string[]; descricao?: string; responsavel?: string; status?: Atividade['status']; percentual?: number }
 /** Tarefa (subatividade) vinda de um modelo: criada junto com o projeto, em preparação (o PMO lança depois). */
 export interface TarefaModelo extends LinhaAtividade { pai: string }
 /** Move início e término juntos, mantendo a duração original em dias corridos. */
@@ -69,6 +70,19 @@ export function renumerar(linhas: LinhaAtividade[]): LinhaAtividade[] {
   const cont: Partial<Record<Fase, number>> = {};
   return linhas.map(l => { const k = cont[l.fase] ?? 0; cont[l.fase] = k + 1; return { ...l, codigo: `${NUMERO_FASE[l.fase]}.${k}` }; });
 }
+/** Renumera macros sem perder a vinculação das tarefas e predecessoras do modelo. */
+export function renumerarComTarefas(atividades: LinhaAtividade[], tarefas: TarefaModelo[]) {
+  const novas = renumerar(atividades);
+  const mapa = new Map(atividades.map((a, i) => [a.codigo, novas[i].codigo]));
+  const filhos = tarefas.filter(t => mapa.has(t.pai)).map(t => {
+    const pai = mapa.get(t.pai)!;
+    const codigo = pai + t.codigo.slice(t.pai.length);
+    mapa.set(t.codigo, codigo);
+    return { ...t, codigo, pai, fase: novas.find(a => a.codigo === pai)!.fase };
+  });
+  const refs = <T extends LinhaAtividade>(a: T): T => ({ ...a, ...(a.predecessoras ? { predecessoras: a.predecessoras.filter(c => mapa.has(c)).map(c => mapa.get(c)!) } : {}) });
+  return { atividades: novas.map(refs), tarefas: filhos.map(refs) };
+}
 export const novoRisco = (n: number): LinhaRisco => ({ codigo: 'R-' + n, descricao: '', probabilidade: 'Médio', impacto: 'Médio', mitigacao: '', responsavel: '' });
 
 export const formVazio = (): FormProjeto => ({
@@ -87,7 +101,7 @@ export function validar(f: FormProjeto, d: Dados, _hoje: string): string[] {   /
   if (!f.cliente.trim()) e.push('informe o cliente');
   if (!f.modeloFaturamento) e.push('escolha o modelo de faturamento');
   e.push(...faltasFaturamento(f), ...faltasParceiro(f));
-  if (!f.gerente.trim()) e.push('informe o GP');
+  if (!f.gerente.trim()) e.push('informe o gerente do projeto');
   else if (!tecnicoPorNome(gerentesParaCadastro(d.tecnicos || []), f.gerente)) e.push('escolha um gerente ativo com função Gerente no Portal Tecnicos');
   if (!f.inicio || !f.termino) e.push('informe início e término');
   else if (f.termino < f.inicio) e.push('o término do projeto é antes do início');
@@ -96,19 +110,24 @@ export function validar(f: FormProjeto, d: Dados, _hoje: string): string[] {   /
   if (!at.length) e.push('inclua ao menos uma atividade');
   if (f.equipe.some(m => /^fiscal$/i.test(m.funcao.trim()) && !(m.telefone || '').trim())) e.push('informe o telefone do fiscal');
   if (at.some(a => !a.inicio || !a.termino || a.termino < a.inicio)) e.push('confira as datas das atividades');
+  const tarefas = (f.tarefasModelo || []).filter(t => at.some(a => a.codigo === t.pai));
+  if (tarefas.some(t => { const pai = at.find(a => a.codigo === t.pai)!; return !t.inicio || !t.termino || t.termino < t.inicio || t.inicio < pai.inicio || t.termino > pai.termino; })) e.push('confira as datas das subatividades e os limites das atividades principais');
+  if ([...at, ...tarefas].some(a => (f.inicio && a.inicio && a.inicio < f.inicio) || (f.termino && a.termino && a.termino > f.termino))) e.push('confira se as atividades e subatividades estão no período do projeto');
+  const emails = montarEquipe(f, d.tecnicos || []).map(m => m.email.trim().toLowerCase());
+  if ([...at, ...tarefas].some(a => a.responsavel && !emails.includes(a.responsavel.trim().toLowerCase()))) e.push('confira os responsáveis do cronograma na equipe do projeto');
   return e;
 }
 
 /** Converte o formulário no projeto completo (atividades viram baseline; gates G1–G4 criados). */
-export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, aprovacaoPmo?: { por: string; em: string }, tecnicos: Tecnico[] = []): NovoProjeto {
+export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnicos: Tecnico[] = []): NovoProjeto {
   const codigo = f.codigo.trim().toUpperCase();
   const atividades: Atividade[] = f.atividades.filter(a => a.nome.trim()).map(a => ({
     codigo: a.codigo, nome: a.nome.trim(), fase: a.fase, equipe: a.equipe.trim() || 'Systech',
     duracao: Math.max(1, diasUteis(a.inicio, a.termino)), descricao: '', marco: a.marco,
     inicio: a.inicio, termino: a.termino, baselineInicio: a.inicio, baselineTermino: a.termino,
-    status: 'Planejado', percentual: 0, pai: '', observacao: '',
+    ...progressoImportado(a), pai: '', observacao: '',
     ...(a.horasPlanejadas ? { horasPlanejadas: a.horasPlanejadas } : {}), ...(a.predecessoras?.length ? { predecessoras: a.predecessoras } : {}),
-    ...(a.descricao ? { descricao: a.descricao } : {})
+    ...(a.descricao ? { descricao: a.descricao } : {}), ...(a.responsavel ? { responsavel: a.responsavel } : {})
   }));
   // tarefas do modelo: só as que ainda têm a atividade principal; entram em preparação (o PMO lança para os técnicos)
   const principais = new Set(atividades.map(a => a.codigo));
@@ -116,8 +135,8 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, aprova
     if (!principais.has(t.pai) || !t.nome.trim()) continue;
     atividades.push({ codigo: t.codigo, nome: t.nome.trim(), fase: t.fase, equipe: t.equipe || 'Systech', duracao: Math.max(1, diasUteis(t.inicio, t.termino)),
       descricao: t.descricao || '', marco: !!t.marco, inicio: t.inicio, termino: t.termino, baselineInicio: t.inicio, baselineTermino: t.termino,
-      status: 'Planejado', percentual: 0, pai: t.pai, observacao: '', lancada: false,
-      ...(t.horasPlanejadas ? { horasPlanejadas: t.horasPlanejadas } : {}), ...(t.predecessoras?.length ? { predecessoras: t.predecessoras } : {}) });
+      ...progressoImportado(t), pai: t.pai, observacao: '', lancada: t.status === 'Concluído' || t.status === 'Em andamento',
+      ...(t.responsavel ? { responsavel: t.responsavel } : {}), ...(t.horasPlanejadas ? { horasPlanejadas: t.horasPlanejadas } : {}), ...(t.predecessoras?.length ? { predecessoras: t.predecessoras } : {}) });
   }
   const fimDaFase = (fase: Fase) => atividades.filter(a => a.fase === fase).map(a => a.termino).sort().pop() || '';
   const gate = (fase: Fase, g: string, nome: string, data: string, info = '', sit: Gate['situacao'] = 'Pendente'): Gate => ({ fase, gate: g, nome, situacao: sit, data, info });
@@ -126,16 +145,14 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, aprova
   }));
   return {
     projeto: {
-      codigo, nome: f.nome.trim(), cliente: f.cliente.trim(), tipo: f.tipo, fase: aprovacaoPmo ? 'Planejamento' : 'Iniciação', farol: 'Verde', situacaoCadastro: situacao,
+      codigo, nome: f.nome.trim(), cliente: f.cliente.trim(), tipo: f.tipo, fase: 'Iniciação', farol: 'Verde', situacaoCadastro: situacao,
       gerente: f.gerente.trim(), arquiteto: f.arquiteto.trim(), patrocinador: f.patrocinador.trim(), contrato: f.contrato.trim(), dataAssinatura: f.dataAssinatura || undefined, modeloFaturamento: f.modeloFaturamento || undefined, parceiro: f.parceiro.trim() || undefined,
       inicio: f.inicio, terminoBaseline: f.termino, terminoPrevisto: f.termino, objetivo: f.objetivo.trim(),
       escopoIncluido: linhas(f.escopoIncluido), escopoExcluido: linhas(f.escopoExcluido), premissas: linhas(f.premissas),
       dependencias: linhas(f.dependencias), restricoes: linhas(f.restricoes), numeros: null,
-      equipe: montarEquipe(f, tecnicos),
+      equipe: montarEquipe(f, tecnicos, situacao === 'Rascunho'),
       fases: [
-        aprovacaoPmo
-          ? { ...gate('Iniciação', 'G1', 'G1 · Termo de abertura aprovado', fimDaFase('Iniciação') || f.inicio, 'Projeto criado e aprovado pelo patrocinador.', 'Aprovado'), aprovadoPor: aprovacaoPmo.por, dataAprovacao: aprovacaoPmo.em, parecer: 'Criado pelo patrocinador' }
-          : gate('Iniciação', 'G1', 'G1 · Termo de abertura aprovado', fimDaFase('Iniciação') || f.inicio, 'Aprovação do cadastro pelo patrocinador.', situacao === 'Em aprovação' ? 'Aguardando aprovação' : 'Pendente'),
+        gate('Iniciação', 'G1', 'G1 · Termo de abertura aprovado', fimDaFase('Iniciação') || f.inicio, 'Aprovação do termo de abertura pelo PMO.', situacao === 'Em aprovação' ? 'Aguardando aprovação' : 'Pendente'),
         gate('Planejamento', 'G2', 'G2 · Linha de base aprovada', fimDaFase('Planejamento')),
         gate('Execução', 'G3', 'G3 · Aceite por marco', fimDaFase('Execução')),
         gate('Encerramento', 'G4', 'G4 · Termo de aceite final', fimDaFase('Encerramento') || f.termino)
@@ -169,8 +186,8 @@ export function riscosModelo(): LinhaRisco[] {
 }
 
 /** Equipe informada + GP e arquiteto (se ainda não estiverem na lista). */
-export function montarEquipe(f: FormProjeto, tecnicos: Tecnico[] = []): MembroEquipe[] {
-  const lista = f.equipe.filter(m => m.nome.trim()).map(m => ({ nome: m.nome.trim(), funcao: m.funcao.trim(), empresa: m.empresa.trim(), email: m.email.trim(), ...(m.telefone?.trim() ? { telefone: m.telefone.trim() } : {}) }));
+export function montarEquipe(f: FormProjeto, tecnicos: Tecnico[] = [], preservarIncompletos = false): MembroEquipe[] {
+  const lista = f.equipe.filter(m => preservarIncompletos || m.nome.trim()).map(m => ({ nome: m.nome.trim(), funcao: m.funcao.trim(), empresa: m.empresa.trim(), email: m.email.trim(), ...(m.telefone?.trim() ? { telefone: m.telefone.trim() } : {}) }));
   const tem = (n: string) => lista.some(m => m.nome.toLowerCase() === n.toLowerCase());
   const extra: MembroEquipe[] = [];
   // gerente e arquiteto que estão na tabela de técnicos entram com o e-mail de lá

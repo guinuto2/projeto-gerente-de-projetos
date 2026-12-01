@@ -41,7 +41,9 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
   const [f, setF] = useState({ nome: '', inicio: '', termino: '', responsavel: papel === 'Técnico' ? meuEmail.toLowerCase() : '', lancar: false, horas: '' });
   const inicio = f.inicio || (pai ? (hoje > pai.inicio ? hoje : pai.inicio) : hoje);
   const termino = f.termino || (pai && pai.termino >= inicio ? pai.termino : inicio);
-  const sobrecarga = avisoSobrecarga(tarefasNoPeriodo(dados, f.responsavel, inicio, termino));
+  // PMO: sem escolha, a subatividade fica com o técnico responsável pela atividade principal
+  const responsavel = f.responsavel || (papel !== 'Técnico' ? pai?.responsavel || '' : '');
+  const sobrecarga = avisoSobrecarga(tarefasNoPeriodo(dados, responsavel, inicio, termino));
   const podeAgendar = !!fonte.criarReuniaoTeams && reuniaoGravavel;
   const [reuniao, setReuniao] = useState(() => formReuniaoInicial(projetos[0]?.equipe || [], '', '', meuEmail));
   const [erro, setErro] = useState(''); const [salvando, setSalvando] = useState(false);
@@ -49,7 +51,7 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
     if (!projeto || !pai) { setErro('Escolha o projeto e a atividade principal.'); return; }
     if (!f.nome.trim()) { setErro(`Informe o nome da ${termo}.`); return; }
     if (termino < inicio) { setErro('O término não pode ser antes do início.'); return; }
-    if (!f.responsavel) { setErro('Escolha o técnico responsável.'); return; }
+    if (!responsavel) { setErro('Escolha o técnico responsável.'); return; }
     const dataReuniao = reuniao.data || inicio;
     if (reuniao.ativa) {
       if (!podeAgendar) { setErro('A criação de reuniões no Teams não está disponível neste ambiente.'); return; }
@@ -63,7 +65,7 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
       const criada = await criarAtividade(projeto.codigo, {
         codigo, nome: f.nome.trim(), fase: pai.fase, equipe: pai.equipe, duracao: diasUteis(inicio, termino),
         inicio, termino, baselineInicio: inicio, baselineTermino: termino,
-        status: 'Planejado', percentual: 0, marco: false, pai: pai.codigo, descricao: '', observacao: '', responsavel: f.responsavel,
+        status: 'Planejado', percentual: 0, marco: false, pai: pai.codigo, descricao: '', observacao: '', responsavel,
         // a tarefa do próprio técnico já nasce lançada; a do PMO fica em preparação, a menos que ele marque para lançar
         lancada: papel === 'Técnico' ? true : f.lancar,
         horasPlanejadas: f.horas === '' ? undefined : Math.max(0, Number(f.horas) || 0)
@@ -118,12 +120,12 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
         <label className="campo">Término *<input className="ctl" type="date" min={inicio} value={termino} onChange={e => setF(s => ({ ...s, termino: e.target.value }))} />{avisoFimDeSemana(termino) && <span className="dica fds">Atenção: {avisoFimDeSemana(termino)}.</span>}</label>
       </div>
       <label className="campo">Técnico responsável *
-        <select className="ctl" value={f.responsavel} disabled={papel === 'Técnico'} onChange={e => setF(s => ({ ...s, responsavel: e.target.value }))}>
+        <select className="ctl" value={responsavel} disabled={papel === 'Técnico'} onChange={e => setF(s => ({ ...s, responsavel: e.target.value }))}>
           <option value="">— escolha —</option>
           {pessoas.map(m => <option key={m.email} value={m.email.toLowerCase()}>{m.nome}</option>)}
-          {f.responsavel && !pessoas.some(m => m.email.toLowerCase() === f.responsavel) && <option value={f.responsavel}>{f.responsavel}</option>}
+          {responsavel && !pessoas.some(m => m.email.toLowerCase() === responsavel.toLowerCase()) && <option value={responsavel}>{responsavel}</option>}
         </select>
-        {sobrecarga && <span className="dica fds">Atenção: {papel === 'Técnico' ? 'você' : pessoas.find(m => m.email.toLowerCase() === f.responsavel)?.nome || 'esse técnico'} {sobrecarga}.</span>}
+        {sobrecarga && <span className="dica fds">Atenção: {papel === 'Técnico' ? 'você' : pessoas.find(m => m.email.toLowerCase() === responsavel.toLowerCase())?.nome || 'esse técnico'} {sobrecarga}.</span>}
       </label>
       {papel !== 'Técnico' && (
         <label className="chk"><input type="checkbox" checked={f.lancar} onChange={e => setF(s => ({ ...s, lancar: e.target.checked }))} /> Lançar para o técnico agora</label>

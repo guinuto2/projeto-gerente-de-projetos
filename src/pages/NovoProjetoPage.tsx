@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sincronizarParceiroNaEquipe } from '../lib/parceiro';
 import { Link, useNavigate } from 'react-router-dom';
 import type { SituacaoCadastro } from '../types/models';
 import { usePortal, useBloqueioSincronizacao } from '../state/PortalContext';
@@ -12,11 +13,12 @@ import { PassoDadosGerais } from '../components/novo/PassoDadosGerais';
 import { PassoEscopo } from '../components/novo/PassoEscopo';
 import { datasDoItem, modeloPadrao, type ItemModelo, type ModeloProjeto } from '../lib/modelos';
 import { diferencaDiasCorridos, somarDiasCorridos } from '../lib/datas';
+import type { CronogramaImportado } from '../lib/importarCronograma';
 import { PassoCronograma } from '../components/novo/PassoCronograma';
 import { PassoRiscos } from '../components/novo/PassoRiscos';
 import { EditorEquipe } from '../components/novo/EditorEquipe';
 import { ConferenciaEquipe, useConferencia } from '../components/novo/ConferenciaEquipe';
-import { formVazio, montarEquipe, montarProjeto, riscosModelo, validar, type FormProjeto, atualizarResponsavelEquipe, deslocarPeriodo, reprogramarCronograma } from '../components/novo/formulario';
+import { formVazio, montarEquipe, montarProjeto, riscosModelo, validar, type FormProjeto, atualizarResponsavelEquipe, deslocarPeriodo, reprogramarCronograma, renumerarComTarefas } from '../components/novo/formulario';
 
 const PASSOS = ['Dados gerais e termo de abertura', 'Escopo, premissas e restrições', 'Cronograma e marcos', 'Riscos'];
 
@@ -33,6 +35,8 @@ export function NovoProjetoPage() {
   useBloqueioSincronizacao('novo-projeto', true);
 
   const mudar = (c: keyof FormProjeto, v: string) => setForm(f => {
+    // o parceiro escolhido entra na equipe com a função Parceiro e a empresa preenchida
+    if (c === 'parceiro') return { ...f, parceiro: v, equipe: sincronizarParceiroNaEquipe(f.equipe, f.parceiro, v) };
     if (c !== 'inicio') return { ...f, [c]: v };
     // Se o início do projeto mudar após aplicar um modelo, todo o cronograma acompanha.
     const dias = diferencaDiasCorridos(f.inicio, v);
@@ -73,7 +77,14 @@ export function NovoProjetoPage() {
     toast(`Modelo “${m.nome}” aplicado: ${principais.length} atividade(s)${tarefas.length ? ` e ${tarefas.length} tarefa(s)` : ''} a partir de ${form.inicio.split('-').reverse().join('/')}.`);
   };
 
-  // quem cria o projeto (PMO) já o cria aprovado: não precisa do patrocinador
+  const importarCronograma = (c: CronogramaImportado) => {
+    const fim = [...c.atividades, ...c.tarefas].map(a => a.termino).filter(Boolean).sort().pop() || '';
+    setForm(f => ({ ...f, atividades: c.atividades, tarefasModelo: c.tarefas,
+      termino: fim && (!f.termino || f.termino < fim) ? fim : f.termino }));
+    toast(`Cronograma importado: ${c.atividades.length} atividade(s) e ${c.tarefas.length} subatividade(s).`);
+  };
+
+  // O PMO cria o projeto ativo; a aprovação do G1 é uma decisão posterior.
   const ehPatrocinador = pode('criarProjeto');
   const conf = useConferencia(form);
   const enviar = async (situacao: SituacaoCadastro) => {
@@ -85,11 +96,11 @@ export function NovoProjetoPage() {
     if (situacao !== 'Rascunho' && conf.erros.length) { setErro('Corrija antes de gravar: ' + conf.erros.join('; ') + '.'); setConfirmar(false); return; }
     setEnviando(true); setErro('');
     try {
-      // PMO cria já ativo: G1 aprovado por ele e projeto em Planejamento
-      const novo = montarProjeto(form, situacao, situacao === 'Ativo' ? { por: fonte.modo === 'piloto' ? 'PMO (piloto)' : usuario, em: fonte.hoje() } : undefined, dados.tecnicos);
+      // Projeto ativo começa em Iniciação, com todos os gates pendentes.
+      const novo = montarProjeto(form, situacao, dados.tecnicos);
       novo.projeto.criadoPor = fonte.modo === 'piloto' ? usuario : (fonte.email() || usuario);
       await criarProjeto(novo);
-      toast(situacao === 'Rascunho' ? 'Rascunho salvo. Ele fica em “Rascunhos”, no portfólio.' : situacao === 'Ativo' ? 'Projeto criado e ativo no portfólio.' : 'Projeto enviado para aprovação do patrocinador.');
+      toast(situacao === 'Rascunho' ? 'Rascunho salvo. Ele fica em “Rascunhos”, no portfólio.' : situacao === 'Ativo' ? 'Projeto criado e ativo na fase de Iniciação.' : 'Projeto enviado para aprovação do patrocinador.');
       navegar(`/projeto/${encodeURIComponent(novo.projeto.codigo)}`);
       // o projeto já está salvo; falha no e-mail só gera aviso
       if (situacao === 'Em aprovação' && config.emailAoSolicitarAprovacao) {
@@ -98,8 +109,8 @@ export function NovoProjetoPage() {
           .catch(e => toast(`Projeto enviado, mas o e-mail ao patrocinador não saiu: ${(e as Error).message}.`));
       } else if (situacao === 'Ativo' && config.emailAoCriarProjeto) {
         enviarEmailCriacao(novo)
-          .then(para => toast(`Aviso de projeto aprovado enviado para ${para}.`))
-          .catch(e => toast(`Projeto salvo, mas o e-mail de teste não foi enviado: ${(e as Error).message}.`));
+          .then(para => toast(`Aviso de criação do projeto enviado para ${para}.`))
+          .catch(e => toast(`Projeto salvo, mas o e-mail não foi enviado: ${(e as Error).message}.`));
       }
     } catch (e) { setErro((e as Error).message); setEnviando(false); }
   };
@@ -114,7 +125,7 @@ export function NovoProjetoPage() {
         <div className="migalha"><Link to="/">Central Systech</Link> › Novo projeto</div>
         <h1 className="ptit" style={{ marginTop: 8 }}>Cadastrar projeto</h1>
         <p className="pdesc" style={{ marginTop: 6 }}>{ehPatrocinador
-          ? 'O projeto entra ativo no portfólio assim que for criado, com o G1 aprovado por você, na fase de Planejamento.'
+          ? 'O projeto entra ativo no portfólio, na fase de Iniciação. O Planejamento será liberado após a aprovação do G1.'
           : 'O PMO preenche e envia. O projeto entra no portfólio depois que o patrocinador aprova o cadastro, que registra o gate G1.'}</p>
       </div>
       <div className="passos">
@@ -133,7 +144,7 @@ export function NovoProjetoPage() {
           <EditorEquipe equipe={form.equipe} gerente={form.gerente} arquiteto={form.arquiteto} tipoProjeto={form.tipo} aoMudar={e => setForm(f => ({ ...f, equipe: e }))} />
         </>}
         {passo === 1 && <PassoEscopo form={form} mudar={mudar} />}
-        {passo === 2 && <PassoCronograma linhas={form.atividades} aoMudar={l => setForm(f => ({ ...f, atividades: l }))} aoMudarData={mudarDataAtividade} modelos={modelos} tipo={form.tipo} tarefasDoModelo={(form.tarefasModelo || []).filter(t => form.atividades.some(a => a.codigo === t.pai)).length} aoAplicarModelo={aplicarModelo} />}
+        {passo === 2 && <PassoCronograma linhas={form.atividades} aoMudar={(l, renum) => setForm(f => { const r = renum ? renumerarComTarefas(l, f.tarefasModelo || []) : null; return { ...f, atividades: r?.atividades || l, tarefasModelo: r?.tarefas || f.tarefasModelo }; })} aoMudarData={mudarDataAtividade} modelos={modelos} tipo={form.tipo} tarefasDoModelo={(form.tarefasModelo || []).filter(t => form.atividades.some(a => a.codigo === t.pai)).length} aoAplicarModelo={aplicarModelo} inicioProjeto={form.inicio} equipeProjeto={montarEquipe(form, dados.tecnicos)} aoImportar={importarCronograma} />}
         {passo === 3 && <PassoRiscos linhas={form.riscos} aoMudar={l => setForm(f => ({ ...f, riscos: l }))} aoUsarModelo={() => setForm(f => ({ ...f, riscos: riscosModelo() }))} />}
         {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
         <div className="linha" style={{ borderTop: '1px solid var(--borda2)', paddingTop: 16 }}>
@@ -161,7 +172,7 @@ export function NovoProjetoPage() {
             <li>GP: {form.gerente || '—'}{form.arquiteto ? ` · Arquiteto: ${form.arquiteto}` : ''}</li>
             <li>{form.atividades.filter(a => a.nome.trim()).length} atividades · {form.riscos.filter(r => r.descricao.trim()).length} riscos · {montarEquipe(form, dados.tecnicos).length} pessoas na equipe</li>
           </ul>
-          <div className="msg info">O projeto entra <b>ativo</b>, com o <b>G1 aprovado por você</b> e na fase de <b>Planejamento</b>. Os gates G2, G3 e G4 ficam pendentes.</div>
+          <div className="msg info">O projeto entra <b>ativo</b>, na fase de <b>Iniciação</b>, com todos os gates pendentes. O Planejamento será liberado após a aprovação do G1.</div>
         </Confirmacao>
       )}
     </main>

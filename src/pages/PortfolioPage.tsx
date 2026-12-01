@@ -70,7 +70,7 @@ export function PortfolioPage() {
             {!visiveis.length && (
               <Vazio>
                 {papel === 'Técnico' && !projetos.length
-                  ? <>Você ({identidade.nome || 'conta sem nome'}) ainda não está na equipe de nenhum projeto. Peça ao PMO para incluir seu nome ou e-mail na equipe.</>
+                  ? <>Você ({identidade.nome || 'conta sem nome'}) ainda não está na equipe de nenhum projeto.</>
                   : <>{dados.projetos.length ? 'Nenhum projeto com esse filtro.' : 'Nenhum projeto cadastrado ainda.'}
                     {pode('criarProjeto') && <><br /><br /><Link className="btn pri" to="/novo">Cadastrar projeto</Link></>}</>}
               </Vazio>

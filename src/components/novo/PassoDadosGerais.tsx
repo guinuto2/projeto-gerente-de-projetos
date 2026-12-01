@@ -1,4 +1,5 @@
 import type { FormProjeto } from './formulario';
+import { PARCEIROS } from '../../lib/parceiro';
 import { CODIGO_PADRAO, clienteParecido, normalizarCodigo } from '../../lib/validacoes';
 import { MODELOS_FATURAMENTO, REGRA_FATURAMENTO, TIPOS_PROJETO } from '../../lib/constantes';
 import { ativos, gerentesParaCadastro, tecnicoPorNome, tecnicosParaCadastro } from '../../lib/pessoas';
@@ -11,8 +12,6 @@ interface Props { form: FormProjeto; mudar: (c: Campo, v: string) => void; edica
 
 export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquiteto, dataMinima, aoEscolherPessoa }: Props) {
   const { dados, pessoasApp } = usePortal();
-  // parceiros já usados em outros projetos (sugestões do campo)
-  const parceiros = Array.from(new Set(dados.projetos.map(p => p.parceiro).filter((x): x is string => !!x))).sort();
   const tecnicos = tecnicosParaCadastro(ativos(dados.tecnicos || []), pessoasApp);
   // Gerente é escolhido somente entre os profissionais ativos com Função = Gerente
   // (ou Gerente de projeto) no Portal Tecnicos, sem fallback para PMOs ou técnicos.
@@ -60,10 +59,13 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
           {form.modeloFaturamento && <span className="dica">{REGRA_FATURAMENTO[form.modeloFaturamento]}</span>}
         </label>
         <label className="campo">Parceiro (terceirização)
-          <input className="ctl" list="parceiros-conhecidos" value={form.parceiro} placeholder="Deixe vazio se a execução for própria"
-            onChange={e => mudar('parceiro', e.target.value)} />
-          <datalist id="parceiros-conhecidos">{parceiros.map(x => <option key={x} value={x} />)}</datalist>
-          <span className="dica">Empresa que vai executar o trabalho.</span>
+          <select className="ctl" value={form.parceiro} onChange={e => mudar('parceiro', e.target.value)}>
+            <option value="">Sem parceiro (execução própria)</option>
+            {PARCEIROS.map(x => <option key={x} value={x}>{x}</option>)}
+            {/* projeto antigo com outro parceiro digitado: o valor continua aparecendo */}
+            {form.parceiro && !(PARCEIROS as readonly string[]).includes(form.parceiro) && <option value={form.parceiro}>{form.parceiro} (cadastrado antes)</option>}
+          </select>
+          <span className="dica">Empresa que vai executar o trabalho</span>
         </label>
         <label className="campo">Gerente de projeto *
           <select className={`ctl ${!form.gerente ? 'vazioObrig' : ''}`} value={form.gerente}
