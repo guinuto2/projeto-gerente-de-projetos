@@ -74,7 +74,7 @@ export function descrever(nome: string, args: unknown[], d: Dados, resultado: un
   switch (nome) {
     case 'criarProjeto': {
       const { projeto: p, atividades, riscos } = args[0] as NovoProjeto;
-      const situacao = p.situacaoCadastro === 'Rascunho' ? 'salvo como rascunho' : p.situacaoCadastro === 'Ativo' ? 'ativo (já aprovado)' : 'enviado para aprovação do patrocinador';
+      const situacao = p.situacaoCadastro === 'Rascunho' ? 'salvo como rascunho' : p.situacaoCadastro === 'Ativo' ? 'ativo em Iniciação' : 'enviado para aprovação do patrocinador';
       return { cod: p.codigo, tipo: 'Projeto', acao: 'Criou', descricao: `Projeto ${p.codigo} criado · ${p.nome} · ${situacao} · ${atividades.length} atividades, ${riscos.length} riscos, ${p.equipe.length} pessoas na equipe` };
     }
     case 'editarProjeto': {
@@ -98,7 +98,7 @@ export function descrever(nome: string, args: unknown[], d: Dados, resultado: un
       const a = atv(d, cod, String(args[1])); if (!a) return null;
       const partes = diferencas(a, args[2] as Partial<Atividade>, ROTULOS_ATIVIDADE);
       if (!partes.length) return null;
-      return { cod, tipo: tipoAtv(a), acao: nome === 'atualizarSemanal' ? 'Atualização semanal' : 'Editou', item: a.codigo,
+      return { cod, tipo: tipoAtv(a), acao: nome === 'atualizarSemanal' ? 'Atualização de status' : 'Editou', item: a.codigo,
         antes: retrato(a), depois: retrato({ ...a, ...(args[2] as Partial<Atividade>) }), descricao: juntar(`${a.codigo} · ${a.nome}`, partes) };
     }
     case 'excluirAtividade': {

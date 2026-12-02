@@ -6,6 +6,7 @@ import { usePapel } from '../state/PapelContext';
 import { useToast } from '../state/ToastContext';
 import { useProjetosVisiveis } from '../state/useProjetosVisiveis';
 import { atividadesDaSemana, vencida, type ItemSemana } from '../lib/semana';
+import { agruparPorTarefa } from '../lib/agruparTarefas';
 import { percentualPrincipal } from '../lib/calculos';
 import { aguardando, lancadaParaTecnico, pendentes, situacaoPrazo } from '../lib/dependencias';
 import { avisoFimDeSemana, avisoHorasRealizadas, bloqueioFaseAtividade } from '../lib/validacoes';
@@ -35,7 +36,7 @@ const normalizarBusca = (texto: string) => texto.normalize('NFD').replace(/[\u03
 /** a pessoa mudou a data prevista para depois da baseline */
 const reprograma = (a: Atividade, f: Form) => !!a.baselineTermino && f.termino !== a.termino && f.termino > a.baselineTermino;
 
-/** Atualização semanal: lista das atividades da semana à esquerda, formulário à direita. */
+/** Atualizar status: as tarefas à esquerda (abrem as subatividades), o painel da escolhida à direita. */
 export function AtualizacaoPage() {
   const { dados, hoje, atualizarSemanal } = usePortal();
   const { projetos } = useProjetosVisiveis();
@@ -89,39 +90,46 @@ export function AtualizacaoPage() {
     (!projetoFiltro || i.projeto.codigo === projetoFiltro) &&
     (!termoBusca || [i.atividade.codigo, i.atividade.nome].some(valor => normalizarBusca(valor).includes(termoBusca)));
   const lista = itensParaFiltro.filter(aplicarFiltros);
+  // a lista mostra as tarefas (atividades principais); clicar numa tarefa abre as subatividades dela
+  const grupos = useMemo(() => agruparPorTarefa(lista, dados), [lista, dados]);
+  // tudo o que pode ser aberto no painel: os itens da lista e as tarefas que agrupam subatividades
+  const selecionaveis: ItemSemana[] = [...lista, ...grupos.filter(g => !g.principalNaLista).map(g => ({ projeto: g.projeto, atividade: g.principal }))];
   /** técnico: nova subatividade escolhendo projeto e atividade principal (no topo da lista) */
   const [novaSubLivre, setNovaSubLivre] = useState(false);
   /** lista paginada: 5 por página */
   const POR_PAGINA = 5;
   const [pagina, setPagina] = useState(0);
-  const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+  const paginas = Math.max(1, Math.ceil(grupos.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, paginas - 1);
-  const visiveisNaPagina = lista.slice(paginaAtual * POR_PAGINA, paginaAtual * POR_PAGINA + POR_PAGINA);
+  const gruposNaPagina = grupos.slice(paginaAtual * POR_PAGINA, paginaAtual * POR_PAGINA + POR_PAGINA);
   // vindo do painel da tarefa (?item=PROJETO|código): seleciona a tarefa e vai para a página dela
   const [params, setParams] = useSearchParams();
   const pedido = params.get('item');
   useEffect(() => {
     if (!pedido) return;
-    const idx = lista.findIndex(i => chave(i) === pedido);
+    const idx = grupos.findIndex(g => g.chave === pedido || g.subs.some(i => chave(i) === pedido));
     if (idx < 0 && projetoFiltro) { setProjetoFiltro(''); return; }   // pode estar escondida pelo filtro
     if (idx < 0 && termoBusca) { setBuscaAtividade(''); return; } // não ocultar atividade aberta pelo cronograma
-    if (idx >= 0) { setSel(pedido); setPagina(Math.floor(idx / POR_PAGINA)); }
+    if (idx >= 0) { setSel(pedido); setPagina(Math.floor(idx / POR_PAGINA)); setAbertas(s => new Set(s).add(grupos[idx].chave)); }
     else { setFixa(pedido); setSel(pedido); setPagina(0); }   // fora da semana: aparece fixada no topo
     setParams({}, { replace: true });
   }, [pedido, lista.length, projetoFiltro, termoBusca]); // eslint-disable-line react-hooks/exhaustive-deps
-  const irPagina = (k: number) => { setPagina(k); const primeiro = lista[k * POR_PAGINA]; if (primeiro) setSel(chave(primeiro)); };
+  const irPagina = (k: number) => { setPagina(k); const primeiro = grupos[k * POR_PAGINA]; if (primeiro) setSel(primeiro.chave); };
   /** a subatividade abre só para leitura; "Atualizar status" libera o formulário */
   const [editando, setEditando] = useState(false);
   const [novaSub, setNovaSub] = useState(false);
 
-  const [sel, setSel] = useState<string>(lista[0] ? chave(lista[0]) : '');
-  const itensAtuais = lista;
-  const item = itensAtuais.find(i => chave(i) === sel) || itensAtuais[0];
+  const [sel, setSel] = useState<string>(grupos[0] ? grupos[0].chave : '');
+  const item = selecionaveis.find(i => chave(i) === sel) || (grupos[0] ? selecionaveis.find(i => chave(i) === grupos[0].chave) : undefined);
   const paiItem = item?.atividade.pai ? (dados.atividades[item.projeto.codigo] || []).find(a => a.codigo === item.atividade.pai) : undefined;
   const bloqueioFase = item ? bloqueioFaseAtividade(item.projeto, item.atividade.fase) || (paiItem ? bloqueioFaseAtividade(item.projeto, paiItem.fase) : '') : '';
   const [f, setF] = useState<Form | null>(item ? paraForm(item.atividade) : null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  // (declarado depois dos estados do formulário, mantendo a ordem dos já existentes)
+  /** tarefas abertas na lista (mostrando as subatividades) */
+  const [abertas, setAbertas] = useState<Set<string>>(new Set());
+  const alternarTarefa = (k: string) => setAbertas(s => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   useEffect(() => { setNovaSub(false); setEditando(false); if (item) { setF(paraForm(item.atividade)); setErro(''); } else setF(null); }, [item ? chave(item) : '']); // eslint-disable-line react-hooks/exhaustive-deps
 
   const muda = <K extends keyof Form>(k: K, v: Form[K]) => setF(s => (s ? { ...s, [k]: v } : s));
@@ -160,7 +168,7 @@ export function AtualizacaoPage() {
   if (!pode('atualizarAtividade')) return <main className="main"><Mensagem tipo="info">Seu perfil não atualiza atividades.</Mensagem></main>;
   // criar tarefa/subatividade só com algum projeto em andamento (ativo) — a página abre do mesmo jeito
   const temProjetoAtivo = visiveis.some(p => p.situacaoCadastro === 'Ativo');
-  const motivoSemProjeto = `Nenhum projeto em andamento${ehTecnico ? ' em que você está na equipe' : ''}: dá para criar tarefas quando houver um projeto ativo.`;
+  const motivoSemProjeto = `Nenhum projeto em andamento${ehTecnico ? ' em que você está na equipe' : ''}.`;
   // filtros do PMO, no painel da lista
   const filtrosPMO = papel === 'PMO' ? (
     <>
@@ -193,7 +201,7 @@ export function AtualizacaoPage() {
       </div>
       <div className="cols">
         <aside className="card pad atvLista">
-          <h2 className="h3" style={{ marginBottom: 2 }}>{ehTecnico ? 'Tarefas' : 'Atividades desta semana'} <span className="cnt">{lista.length}</span></h2>
+          <h2 className="h3" style={{ marginBottom: 2 }}>{ehTecnico ? 'Tarefas' : 'Atividades desta semana'} <span className="cnt">{grupos.length}</span></h2>
           <div className="sub" style={{ marginBottom: 10 }}>{ehTecnico ? 'Dos projetos em que estou alocado' : 'Todos os projetos em andamento'}</div>
           {papel === 'PMO' && <div className="atvFiltrosPMO atvFiltrosLista">{filtrosPMO}</div>}
           {papel !== 'PMO' && visiveis.length > 1 && (
@@ -208,23 +216,41 @@ export function AtualizacaoPage() {
             </label>
           )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-            {visiveisNaPagina.map(i => {
-              const [txt, cor] = rotulo(i.atividade), on = item && chave(i) === chave(item);
-              if (ehTecnico) {
-                const atrasada = vencida(i.atividade, hoje);
-                return (
-                  <button key={chave(i)} type="button" className={`atvCard ${on ? 'on' : ''} prazo-${situacaoPrazo(i.atividade, hoje) || 'ok'}`} aria-pressed={!!on} onClick={() => setSel(chave(i))}>
-                    <div className="atvNome">{i.atividade.nome} {aguardando(i.atividade, dados.atividades[i.projeto.codigo] || []) && <span className="tagLock">aguarda pré-req.</span>}</div>
-                    <div className="atvNota">{i.projeto.codigo} · <span style={atrasada ? { color: 'var(--txt-erro)', fontWeight: 700 } : situacaoPrazo(i.atividade, hoje) === 'perto' ? { color: '#8A5A00', fontWeight: 700 } : undefined}>prevista {dm(i.atividade.termino)}{atrasada ? ' (atrasada)' : situacaoPrazo(i.atividade, hoje) === 'perto' ? ' (perto do prazo)' : ''}</span></div>
-                  </button>
-                );
-              }
+            {gruposNaPagina.map(g => {
+              const aberta = abertas.has(g.chave) || (!!item && g.subs.some(s => chave(s) === chave(item)));
+              const tarefaSel = !!item && chave(item) === g.chave;
+              const [txt, cor] = rotulo(g.principal);
               return (
-                <button key={chave(i)} type="button" className={`atvCard ${on ? 'on' : ''}`} aria-pressed={!!on} onClick={() => setSel(chave(i))}>
-                  <div className="atvSt" style={{ color: cor }}>{txt}{fixa && chave(i) === fixa && itemFixo && <span className="tagFixa">aberta pelo cronograma</span>}</div>
-                  <div className="atvNome">{i.projeto.codigo} · {i.atividade.pai && <span className="subMarca">sub</span>}{i.atividade.codigo} {i.atividade.nome}</div>
-                  <div className="atvNota">{nota(i.atividade)}</div>
-                </button>
+                <div key={g.chave} className={`atvTarefa ${aberta ? 'aberta' : ''}`}>
+                  <button type="button" className={`atvCard atvTarefaBtn ${tarefaSel ? 'on' : ''}`} aria-pressed={tarefaSel}
+                    aria-expanded={g.subs.length ? aberta : undefined}
+                    onClick={() => { setSel(g.chave); if (g.subs.length) alternarTarefa(g.chave); }}>
+                    <div className="atvTarefaLinha">
+                      <div className="atvTarefaTexto">
+                        <div className="atvSt" style={{ color: cor }}>{txt}{fixa && g.chave === fixa && itemFixo && <span className="tagFixa">aberta pelo cronograma</span>}</div>
+                        <div className="atvNome">{g.projeto.codigo} · {ehTecnico ? g.principal.nome : `${g.principal.codigo} ${g.principal.nome}`}</div>
+                        <div className="atvNota">{g.subs.length ? `${g.subs.length} ${g.subs.length === 1 ? 'subatividade' : 'subatividades'}${ehTecnico ? '' : ' abertas'}` : nota(g.principal)}</div>
+                      </div>
+                      {g.subs.length > 0 && <span className="atvTarefaSeta" aria-hidden="true">{aberta ? '▾' : '▸'}</span>}
+                    </div>
+                  </button>
+                  {aberta && g.subs.length > 0 && (
+                    <div className="atvSubs">
+                      {g.subs.map(i => {
+                        const on = !!item && chave(i) === chave(item);
+                        const atrasada = vencida(i.atividade, hoje);
+                        const [txtSub, corSub] = rotulo(i.atividade);
+                        return (
+                          <button key={chave(i)} type="button" className={`atvCard atvSubCard ${on ? 'on' : ''} prazo-${situacaoPrazo(i.atividade, hoje) || 'ok'}`} aria-pressed={on} onClick={() => setSel(chave(i))}>
+                            {!ehTecnico && <div className="atvSt" style={{ color: corSub }}>{txtSub}</div>}
+                            <div className="atvNome">{ehTecnico ? i.atividade.nome : `${i.atividade.codigo} ${i.atividade.nome}`} {aguardando(i.atividade, dados.atividades[i.projeto.codigo] || []) && <span className="tagLock">aguarda pré-req.</span>}</div>
+                            <div className="atvNota"><span className={atrasada ? 'prazoAtrasado' : situacaoPrazo(i.atividade, hoje) === 'perto' ? 'prazoPerto' : undefined}>{nota(i.atividade)}</span></div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
             {paginas > 1 && (
@@ -278,7 +304,7 @@ export function AtualizacaoPage() {
                   filhos={(dados.atividades[item.projeto.codigo] || []).filter(x => x.pai === item.atividade.codigo)} />
                 <DocumentosAtividade projeto={item.projeto} a={item.atividade} somenteLeitura />
                 <AcompanhamentoAtividade projeto={item.projeto} a={item.atividade} />
-                {pode('atualizarAtividade') && (
+                {pode('atualizarAtividade') && !(ehTecnico && !item.atividade.pai) && (
                   <div className="atvAcaoStatus">
                     <button type="button" className="btn pri" onClick={() => setEditando(true)}>
                       Atualizar status{item.atividade.pai ? (ehTecnico ? ' da tarefa' : ' da subatividade') : ''}

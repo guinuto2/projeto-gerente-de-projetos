@@ -82,3 +82,11 @@ test('notificações antigas de outro escopo ficam ocultas no sino', () => {
   assert.equal(notificacaoVisivelPatrocinador({ link: '/atualizar' }, 'Patrocinador VMware', projetos), false);
   assert.equal(notificacaoVisivelPatrocinador({ link: '/projeto/OUTRO' }, 'Patrocinador Geral', projetos), true);
 });
+
+test('patrocinadores recebem por tipo do projeto mesmo sem nenhum integrante na equipe', () => {
+  for (const tipo of ['VMware', 'Omnissa']) {
+    assert.deepEqual(emailsPatrocinadoresDoProjeto(projetoTeste({ tipo, equipe: [] }), pessoal).sort(), ['ambos@exemplo.com', 'geral@exemplo.com', 'vm@exemplo.com']);
+  }
+  assert.deepEqual(emailsPatrocinadoresDoProjeto(projetoTeste({ tipo: 'Servidores', equipe: [] }), pessoal).sort(), ['ambos@exemplo.com', 'geral@exemplo.com']);
+  assert.deepEqual(emailsPatrocinadoresDoProjeto(projetoTeste({ tipo: 'VMware', equipe: [], situacaoCadastro: 'Rascunho' }), pessoal), []);
+});

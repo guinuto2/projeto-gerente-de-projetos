@@ -26,7 +26,8 @@ test('filtros: com uma opção escolhida, o botão mostra a escolha e que há fi
 test('filtros: o CSS troca as abas pelo botão no celular (em pé ou deitado)', () => {
   const css = readFileSync('src/styles/tema-mesa-de-controle.css', 'utf8');
   assert.match(css, /\.chipsBotao \{ display: none; \}/, 'no computador o botão fica escondido');
-  assert.match(css, /@media \(max-width: 760px\), \(max-height: 560px\) and \(pointer: coarse\) \{\n  \.chips \{ display: none; \}/);
+  // aceita quebras de linha do Windows (\r\n) ou do Linux (\n)
+  assert.match(css, /@media \(max-width: 760px\), \(max-height: 560px\) and \(pointer: coarse\) \{\r?\n  \.chips \{ display: none; \}/);
   assert.match(css, /\.chipsJanela \{[^}]*position: fixed;[^}]*bottom: 0;/s, 'janela de baixo para cima');
 });
 
@@ -46,4 +47,15 @@ test('abas do projeto: setas fora da lista de abas, contadores como número simp
   const css = readFileSync('src/styles/tema-mesa-de-controle.css', 'utf8');
   assert.match(css, /\.aba \.cnt \{ background: transparent; border-radius: 0;/);
   assert.match(css, /\.maisEsquerda \.abasSeta\.esquerda, \.maisDireita \.abasSeta\.direita \{ display: flex; \}/);
+});
+
+test('barra lateral: botão de abrir e fechar só no computador; fechada fica com 72 px e só os ícones', () => {
+  const css = readFileSync('src/styles/tema-mesa-de-controle.css', 'utf8');
+  assert.match(css, /\.recolherLateral \{ display: none; \}/, 'no celular o botão não aparece');
+  assert.match(css, /html\.lateralRecolhida #root:has\(> \.header\) \{ padding-left: 72px; \}/);
+  assert.match(css, /html\.lateralRecolhida \.header \{ width: 72px;/);
+  assert.match(css, /html\.lateralRecolhida \.nav \.navTxt/);
+  const cabecalho = readFileSync('src/components/layout/Cabecalho.tsx', 'utf8');
+  assert.match(cabecalho, /portal-pmo-lateral-recolhida/, 'a escolha fica guardada no navegador');
+  assert.match(cabecalho, /aria-label=\{recolhida \? 'Abrir a barra lateral' : 'Fechar a barra lateral'\}/);
 });

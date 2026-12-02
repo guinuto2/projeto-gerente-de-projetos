@@ -18,7 +18,7 @@ export function useConferencia(form: FormProjeto | null) {
 }
 
 export function ConferenciaEquipe({ conf }: { conf: { erros: string[]; avisos: string[] } }) {
-  if (!conf.erros.length && !conf.avisos.length) return <div className="avisoPessoas ok"><span><b>Conferência da equipe:</b> pessoas e e-mails conferidos com a lista Portal Tecnicos.</span></div>;
+  if (!conf.erros.length && !conf.avisos.length) return null;
   return (
     <div className={`conferencia ${conf.erros.length ? 'erro' : ''}`}>
       <b>Conferência da equipe</b>

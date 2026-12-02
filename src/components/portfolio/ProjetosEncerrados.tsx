@@ -41,7 +41,7 @@ export function ProjetosEncerrados({ projetos }: { projetos: Projeto[] }) {
             </tbody>
           </table>
         </div>
-      ) : <p className="sub" style={{ padding: '0 20px 20px' }}>Nenhum projeto encerrado ainda. Um projeto vem para cá quando o patrocinador aprova o G4.</p>)}
+      ) : <p className="sub" style={{ padding: '0 20px 20px' }}>Nenhum projeto encerrado até o momento.</p>)}
     </section>
   );
 }

@@ -43,6 +43,7 @@ function paraColunas(campos: Campos, mapa: Record<string, string>): Campos {
     const coluna = mapa[k];
     if (!coluna) continue;
     if (coluna.startsWith('Data')) out[coluna] = dataSp(v as string);
+    else if (coluna === 'ModeloFaturamento' && !v) out[coluna] = null;
     else if (coluna === 'Equipe' && Array.isArray(v)) out[coluna] = (v as MembroEquipe[]).map(e => [e.nome, e.funcao, e.empresa, e.email, e.telefone || ''].join(' | ').replace(/ \| $/, '')).join('\n');
     else if (coluna === 'Predecessoras' && Array.isArray(v)) out[coluna] = (v as string[]).join(', ');
     else out[coluna] = Array.isArray(v) ? v.join('\n') : v;
@@ -662,7 +663,7 @@ export class FonteSharePoint implements FonteDados {
         DataInicio: dataSp(p.inicio), DataTerminoBaseline: dataSp(p.terminoBaseline), DataTerminoPrevista: dataSp(p.terminoPrevisto),
         Objetivo: p.objetivo, EscopoIncluido: p.escopoIncluido.join('\n'), EscopoExcluido: p.escopoExcluido.join('\n'),
         Premissas: p.premissas.join('\n'), Dependencias: p.dependencias.join('\n'), Restricoes: p.restricoes.join('\n'),
-        Equipe: p.equipe.map(e => [e.nome, e.funcao, e.empresa, e.email].join(' | ')).join('\n')
+        ...paraColunas({ equipe: p.equipe, dataAssinatura: p.dataAssinatura, modeloFaturamento: p.modeloFaturamento || '', parceiro: p.parceiro || '' }, COLUNAS_PROJETO)
     });
     const pid = Number(item.id);
     for (const a of atividades) {

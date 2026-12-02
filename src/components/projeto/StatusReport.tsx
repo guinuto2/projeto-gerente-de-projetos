@@ -22,7 +22,7 @@ export function StatusReport({ projeto: p, aoFechar }: { projeto: Projeto; aoFec
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
   };
   const enviar = async () => {
-    if (!window.confirm('Enviar agora o status report por e-mail (versão interna ao gerente e ao patrocinador; versão do cliente às pessoas do cliente)?')) return;
+    if (!window.confirm('Confirma o envio do status report por e-mail?\n\nVersão interna: gerente do projeto (ou PMO) e patrocinadores.\nVersão do cliente: contatos do cliente cadastrados na equipe.')) return;
     setEnviando(true); setErro('');
     try { const para = await enviarStatusReport(p.codigo); toast(`Status report enviado para ${para.join('; ')}.`); aoFechar(); }
     catch (e) { setErro((e as Error).message); setEnviando(false); }

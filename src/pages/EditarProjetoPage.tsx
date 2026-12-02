@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { sincronizarParceiroNaEquipe } from '../lib/parceiro';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Projeto } from '../types/models';
 import { usePortal, useBloqueioSincronizacao } from '../state/PortalContext';
@@ -17,7 +18,7 @@ import { EditorEquipe } from '../components/novo/EditorEquipe';
 
 const paraForm = (p: Projeto): FormProjeto => ({
   codigo: p.codigo, nome: p.nome, cliente: p.cliente, tipo: p.tipo, gerente: p.gerente, arquiteto: p.arquiteto,
-  patrocinador: p.patrocinador, contrato: p.contrato, dataAssinatura: p.dataAssinatura || '', modeloFaturamento: p.modeloFaturamento || '', parceiro: p.parceiro || '', inicio: p.inicio, termino: p.terminoPrevisto || p.terminoBaseline,
+  patrocinador: p.patrocinador, contrato: p.contrato, dataAssinatura: p.dataAssinatura || '', modeloFaturamento: p.modeloFaturamento || '', parceiro: p.parceiro || '', inicio: p.inicio, termino: p.situacaoCadastro === 'Rascunho' ? p.terminoPrevisto : p.terminoPrevisto || p.terminoBaseline,
   objetivo: p.objetivo, escopoIncluido: p.escopoIncluido.join('\n'), escopoExcluido: p.escopoExcluido.join('\n'),
   premissas: p.premissas.join('\n'), dependencias: p.dependencias.join('\n'), restricoes: p.restricoes.join('\n'),
   atividades: [], riscos: [], equipe: p.equipe.map(m => ({ ...m }))
@@ -40,33 +41,41 @@ export function EditarProjetoPage() {
   if (!pode('editarProjeto')) return <main className="main"><Mensagem tipo="info">O perfil <b>{papel}</b> não edita projetos. Só o PMO edita projetos.</Mensagem></main>;
 
   if (!p || !form) return <main className="main"><Vazio>Projeto "{codigo}" não encontrado. <Link to="/">Voltar ao portfólio</Link></Vazio></main>;
+  const rascunho = p.situacaoCadastro === 'Rascunho';
   const voltar = `/projeto/${encodeURIComponent(p.codigo)}`;
-  const mudar = (c: keyof FormProjeto, v: string) => setForm(f => (f ? { ...f, [c]: v } : f));
+  const mudar = (c: keyof FormProjeto, v: string) => setForm(f => (!f ? f
+    // o parceiro escolhido entra na equipe com a função Parceiro e a empresa preenchida
+    : c === 'parceiro' ? { ...f, parceiro: v, equipe: sincronizarParceiroNaEquipe(f.equipe, f.parceiro, v) }
+    : { ...f, [c]: v }));
 
   const salvar = async () => {
-    const faltas = [!form.nome.trim() && 'nome', !form.cliente.trim() && 'cliente', !form.modeloFaturamento && 'modelo de faturamento', !form.gerente.trim() && 'GP', !form.inicio && 'início', !form.termino && 'término'].filter(Boolean);
-    if (faltas.length) { setErro('Preencha: ' + faltas.join(', ') + '.'); return; }
-    // Permite salvar outros dados em projetos antigos sem obrigar a trocar o gerente já existente.
-    // Qualquer novo gerente, porém, precisa estar ativo e cadastrado com essa função.
-    if (form.gerente !== p.gerente && !tecnicoPorNome(gerentesParaCadastro(dados.tecnicos || []), form.gerente)) {
-      setErro('Selecione um gerente ativo com função Gerente no Portal Tecnicos.'); return;
+    // O nome identifica o rascunho na lista; as demais exigências são conferidas na criação definitiva.
+    if (rascunho && !form.nome.trim()) { setErro('Informe o nome do projeto para salvar o rascunho.'); return; }
+    if (!rascunho) {
+      const faltas = [!form.nome.trim() && 'nome', !form.cliente.trim() && 'cliente', !form.modeloFaturamento && 'modelo de faturamento', !form.gerente.trim() && 'gerente do projeto', !form.inicio && 'início', !form.termino && 'término'].filter(Boolean);
+      if (faltas.length) { setErro('Preencha: ' + faltas.join(', ') + '.'); return; }
+      // Permite salvar outros dados em projetos antigos sem obrigar a trocar o gerente já existente.
+      // Qualquer novo gerente, porém, precisa estar ativo e cadastrado com essa função.
+      if (form.gerente !== p.gerente && !tecnicoPorNome(gerentesParaCadastro(dados.tecnicos || []), form.gerente)) {
+        setErro('Selecione um gerente ativo com função Gerente no Portal Tecnicos.'); return;
+      }
+      if (conf.erros.length) { setErro('Corrija antes de gravar: ' + conf.erros.join('; ') + '.'); return; }
+      const regras = faltasFaturamento(form);
+      if (regras.length) { setErro('Corrija antes de gravar: ' + regras.join('; ') + '.'); return; }
+      if (form.termino < form.inicio) { setErro('O término previsto é antes do início.'); return; }
+      if (form.equipe.some(m => /^fiscal$/i.test(m.funcao.trim()) && !(m.telefone || '').trim())) { setErro('Informe o telefone do fiscal.'); return; }
     }
-    if (conf.erros.length) { setErro('Corrija antes de gravar: ' + conf.erros.join('; ') + '.'); return; }
-    const regras = faltasFaturamento(form);
-    if (regras.length) { setErro('Corrija antes de gravar: ' + regras.join('; ') + '.'); return; }
-    if (form.termino < form.inicio) { setErro('O término previsto é antes do início.'); return; }
-    if (form.equipe.some(m => /^fiscal$/i.test(m.funcao.trim()) && !(m.telefone || '').trim())) { setErro('Informe o telefone do fiscal.'); return; }
     setSalvando(true); setErro('');
     try {
       await editarProjeto(p.codigo, {
-        nome: form.nome.trim(), cliente: form.cliente.trim(), tipo: form.tipo, contrato: form.contrato.trim(), dataAssinatura: form.dataAssinatura || undefined, modeloFaturamento: form.modeloFaturamento || undefined, parceiro: form.parceiro.trim() || '',
+        nome: form.nome.trim(), cliente: form.cliente.trim(), tipo: form.tipo, contrato: form.contrato.trim(), dataAssinatura: form.dataAssinatura || undefined, modeloFaturamento: form.modeloFaturamento || '', parceiro: form.parceiro.trim() || '',
         gerente: form.gerente.trim(), arquiteto: form.arquiteto.trim(),
-        inicio: form.inicio, terminoPrevisto: form.termino, objetivo: form.objetivo.trim(), farol,
+        inicio: form.inicio, terminoPrevisto: form.termino, ...(rascunho ? { terminoBaseline: form.termino } : {}), objetivo: form.objetivo.trim(), farol,
         escopoIncluido: linhas(form.escopoIncluido), escopoExcluido: linhas(form.escopoExcluido),
         premissas: linhas(form.premissas), dependencias: linhas(form.dependencias), restricoes: linhas(form.restricoes),
-        equipe: montarEquipe(form, dados.tecnicos)
+        equipe: montarEquipe(form, dados.tecnicos, rascunho)
       });
-      toast('Projeto atualizado.');
+      toast(rascunho ? 'Rascunho salvo.' : 'Projeto atualizado.');
       navegar(voltar);
     } catch (e) { setErro((e as Error).message); setSalvando(false); }
   };
@@ -102,7 +111,7 @@ export function EditarProjetoPage() {
       {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
       <div className="linha">
         <Link className="btn" to={voltar}>Cancelar</Link>
-        <button type="button" className="btn pri" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar alterações'}</button>
+        <button type="button" className="btn pri" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : rascunho ? 'Salvar rascunho' : 'Salvar alterações'}</button>
       </div>
     </main>
   );
