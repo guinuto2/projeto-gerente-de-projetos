@@ -45,7 +45,11 @@ export function Cabecalho() {
         </svg>
       </button>
       <div className="headerIn">
-        <NavLink className="logo" to="/"><div className="marca" title={`Perfil: ${papel}`}>{sigla}</div><div className="logoTxt">Central Systech</div></NavLink>
+        <NavLink className="logo" to="/"><div className="marca" title={`Central Systech · perfil ${papel}`}>
+          {/* símbolo da Systech no lugar da sigla do perfil (o perfil continua no título e para leitores de tela) */}
+          <img src={`${import.meta.env.BASE_URL}systech-simbolo.png`} alt="" width={32} height={32} />
+          <span className="sr-only">Perfil {papel}</span>
+        </div><div className="logoTxt">Central Systech</div></NavLink>
         <button type="button" className="menuBtn" aria-label={menuAberto ? 'Fechar o menu' : 'Abrir o menu'} aria-expanded={menuAberto} aria-controls="menu-portal"
           onClick={() => setMenuAberto(v => !v)}>{menuAberto ? '✕' : '☰'}</button>
         <nav id="menu-portal" className={`nav ${menuAberto ? 'aberto' : ''}`} aria-label="Portal">

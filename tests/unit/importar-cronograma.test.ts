@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerCronogramaJson, atividadesImportadas, conferirImportacaoExistente } from '../../src/lib/importarCronograma';
+import { lerCronogramaJson, atividadesImportadas, conferirImportacaoExistente, avisoFaseInicial, faseInicialImportada } from '../../src/lib/importarCronograma';
 import { formVazio, montarProjeto, renumerarComTarefas, validar } from '../../src/components/novo/formulario';
 import { dadosTeste, projetoTeste, atividadeTeste } from '../helpers/fixtures';
 const p = projetoTeste();
@@ -62,7 +62,7 @@ test('renumeração mantém subatividade no pai correto e remapeia predecessoras
   assert.deepEqual(r.atividades[1].predecessoras, ['2.0.1']);
 });
 
-test('importa histórico concluído e em andamento, mantendo Gates pendentes no cadastro', () => {
+test('importa histórico concluído e em andamento, regularizando os Gates anteriores no cadastro', () => {
   const c = ler([{ ...macro, status: 'Concluído', percentual: 100 }, { ...filho, status: 'Concluído' }, { ...macro, codigo: '3.1', status: 'Em andamento' }]);
   for (const at of [atividadesImportadas(c), montarProjeto({ ...formVazio(), atividades: c.atividades, tarefasModelo: c.tarefas }, 'Ativo').atividades]) {
     assert.equal(at.find(a => a.codigo === '3.0')?.percentual, 100);
@@ -72,7 +72,10 @@ test('importa histórico concluído e em andamento, mantendo Gates pendentes no 
     assert.equal(at.find(a => a.codigo === '3.1')?.percentual, 0);
     assert.ok(at.every(a => a.horasRealizadas === undefined && a.dataReal === undefined));
   }
-  assert.ok(montarProjeto({ ...formVazio(), atividades: c.atividades, tarefasModelo: c.tarefas }, 'Ativo').projeto.fases.every(g => g.situacao === 'Pendente'));
+  const projeto = montarProjeto({ ...formVazio(), atividades: c.atividades, tarefasModelo: c.tarefas }, 'Ativo').projeto;
+  assert.equal(projeto.fase, faseInicialImportada([...c.atividades, ...c.tarefas]));
+  assert.equal(projeto.fases.find(g => g.gate === 'G4')?.situacao, 'Pendente');
+  assert.ok(projeto.fases.filter(g => g.situacao === 'Aprovado').every(g => g.info.includes('Não representa aprovação formal') && !g.aprovadoPor && !g.dataAprovacao));
   assert.doesNotThrow(() => conferirImportacaoExistente(p, [], atividadesImportadas(c), '2026-05-20'));
   assert.throws(() => conferirImportacaoExistente(p, [], atividadesImportadas(c), '2026-05-01'), /início não futuro/);
 });
@@ -86,4 +89,20 @@ test('rejeita progresso incoerente com status e hierarquia, sem aceitar horas re
     [[{ ...macro, status: 'Bloqueado' }], /status deve/],
     [[{ ...macro, percentual: 20 }], /informe o status/],
   ] as const) assert.throws(() => ler([...itens]), erro);
+});
+
+
+test('aviso de importação informa a fase inicial, Gates regularizados e fases anteriores abertas', () => {
+  const inicio = { ...macro, codigo: '1.0', fase: 'Iniciação' };
+  const planejamento = { ...macro, codigo: '2.0', fase: 'Planejamento', status: 'Concluído' };
+  const execucao = { ...macro, status: 'Em andamento' };
+  const monitoramento = { ...macro, codigo: '4.0', fase: 'Monitoramento' };
+  const encerramento = { ...macro, codigo: '5.0', fase: 'Encerramento', status: 'Em andamento' };
+  const c = ler([inicio, planejamento, execucao, monitoramento, encerramento]);
+  assert.match(avisoFaseInicial([...c.atividades, ...c.tarefas]), /iniciará na fase de Monitoramento e Encerramento.*G1, G2, G3.*2 atividade/);
+  assert.match(avisoFaseInicial(ler([macro, filho]).atividades), /Iniciação.*todos os Gates pendentes/);
+  const novo = montarProjeto({ ...formVazio(), atividades: c.atividades, tarefasModelo: c.tarefas }, 'Ativo');
+  assert.equal(novo.projeto.fase, 'Encerramento');
+  assert.deepEqual(novo.projeto.fases.map(g => g.situacao), ['Aprovado', 'Aprovado', 'Aprovado', 'Pendente']);
+  assert.equal(novo.atividades.find(a => a.codigo === '5.0')?.status, 'Em andamento');
 });

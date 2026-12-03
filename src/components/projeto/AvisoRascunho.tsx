@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
 import { useToast } from '../../state/ToastContext';
+import { avisoFaseInicial, faseInicialImportada } from '../../lib/importarCronograma';
 import { pendenciasRascunho } from '../../lib/rascunho';
 import { Confirmacao } from '../ui/Confirmacao';
 
@@ -15,6 +16,8 @@ export function AvisoRascunho({ projeto: p }: { projeto: Projeto }) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const faltam = pendenciasRascunho(dados, p, hoje);
+  const atividades = dados.atividades[p.codigo] || [];
+  const faseInicial = faseInicialImportada(atividades);
   const ehPatrocinador = true;   // rascunho é só do PMO: ao concluir, o projeto já entra ativo
   const g1 = p.fases.find(g => g.gate === 'G1');
   const devolvido = !!g1?.parecer && g1.situacao === 'Pendente';
@@ -27,7 +30,7 @@ export function AvisoRascunho({ projeto: p }: { projeto: Projeto }) {
         toast(`Rascunho ${p.codigo} excluído.`); navegar('/'); return;
       }
       await submeterRascunho(p.codigo, acao === 'ativar' ? 'ativar' : 'aprovacao');
-      toast(acao === 'ativar' ? 'Projeto criado: entrou no portfólio na fase de Iniciação.' : 'Projeto enviado para aprovação do patrocinador.');
+      toast(acao === 'ativar' ? `Projeto criado: entrou no portfólio na fase de ${faseInicial}.` : 'Projeto enviado para aprovação do patrocinador.');
       setAcao(null); setOcupado(false);
     } catch (e) { setErro((e as Error).message); setOcupado(false); }
   };
@@ -51,7 +54,7 @@ export function AvisoRascunho({ projeto: p }: { projeto: Projeto }) {
           rotuloConfirmar={acao === 'excluir' ? 'Excluir rascunho' : acao === 'ativar' ? 'Criar projeto' : 'Enviar para aprovação'}>
           <p className="sub" style={{ fontSize: 14 }}>
             {acao === 'excluir' ? 'O rascunho, o cronograma, os riscos e a pasta de documentos (lixeira do SharePoint) serão removidos.'
-              : acao === 'ativar' ? 'O projeto entra ativo no portfólio, na fase de Iniciação, com todos os gates pendentes. O Planejamento será liberado após a aprovação do G1.'
+              : acao === 'ativar' ? avisoFaseInicial(atividades)
               : 'O patrocinador recebe o pedido de aprovação. Depois de aprovado, o projeto entra no portfólio.'}
           </p>
         </Confirmacao>

@@ -78,7 +78,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     lancar: false
   });
   const paiDaFase = f.pai ? lista.find(a => a.codigo === f.pai) : undefined;
-  const bloqueioFase = bloqueioFaseAtividade(projeto, f.fase) || (paiDaFase ? bloqueioFaseAtividade(projeto, paiDaFase.fase) : '');
+  const bloqueioFase = bloqueioFaseAtividade(projeto, f.fase, lista) || (paiDaFase ? bloqueioFaseAtividade(projeto, paiDaFase.fase, lista) : '');
   // A mesma condição utilizada pela validação de status para exigir a causa do atraso.
   const exigeCausaAtraso = !nova && f.status !== 'Concluído' && f.status !== 'Cancelado' && !!f.termino && f.termino < hoje;
   // outras tarefas abertas do mesmo técnico no período (todos os projetos)

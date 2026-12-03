@@ -13,7 +13,7 @@ import { PassoDadosGerais } from '../components/novo/PassoDadosGerais';
 import { PassoEscopo } from '../components/novo/PassoEscopo';
 import { datasDoItem, modeloPadrao, type ItemModelo, type ModeloProjeto } from '../lib/modelos';
 import { diferencaDiasCorridos, somarDiasCorridos } from '../lib/datas';
-import type { CronogramaImportado } from '../lib/importarCronograma';
+import { avisoFaseInicial, type CronogramaImportado } from '../lib/importarCronograma';
 import { PassoCronograma } from '../components/novo/PassoCronograma';
 import { PassoRiscos } from '../components/novo/PassoRiscos';
 import { EditorEquipe } from '../components/novo/EditorEquipe';
@@ -84,7 +84,8 @@ export function NovoProjetoPage() {
     toast(`Cronograma importado: ${c.atividades.length} atividade(s) e ${c.tarefas.length} subatividade(s).`);
   };
 
-  // O PMO cria o projeto ativo; a aprovação do G1 é uma decisão posterior.
+  const avisoInicial = avisoFaseInicial([...form.atividades.filter(a => a.nome.trim()), ...(form.tarefasModelo || []).filter(t => t.nome.trim() && form.atividades.some(a => a.codigo === t.pai && a.nome.trim()))]);
+  // O PMO confirma a fase inicial calculada pelo histórico.
   const ehPatrocinador = pode('criarProjeto');
   const conf = useConferencia(form);
   const enviar = async (situacao: SituacaoCadastro) => {
@@ -96,11 +97,11 @@ export function NovoProjetoPage() {
     if (situacao !== 'Rascunho' && conf.erros.length) { setErro('Corrija antes de gravar: ' + conf.erros.join('; ') + '.'); setConfirmar(false); return; }
     setEnviando(true); setErro('');
     try {
-      // Projeto ativo começa em Iniciação, com todos os gates pendentes.
+      // A fase inicial acompanha o histórico importado.
       const novo = montarProjeto(form, situacao, dados.tecnicos);
       novo.projeto.criadoPor = fonte.modo === 'piloto' ? usuario : (fonte.email() || usuario);
       await criarProjeto(novo);
-      toast(situacao === 'Rascunho' ? 'Rascunho salvo. Ele fica em “Rascunhos”, no portfólio.' : situacao === 'Ativo' ? 'Projeto criado e ativo na fase de Iniciação.' : 'Projeto enviado para aprovação do patrocinador.');
+      toast(situacao === 'Rascunho' ? 'Rascunho salvo. Ele fica em “Rascunhos”, no portfólio.' : situacao === 'Ativo' ? `Projeto criado e ativo na fase de ${novo.projeto.fase}.` : 'Projeto enviado para aprovação do patrocinador.');
       navegar(`/projeto/${encodeURIComponent(novo.projeto.codigo)}`);
       // o projeto já está salvo; falha no e-mail só gera aviso
       if (situacao === 'Em aprovação' && config.emailAoSolicitarAprovacao) {
@@ -125,7 +126,7 @@ export function NovoProjetoPage() {
         <div className="migalha"><Link to="/">Central Systech</Link> › Novo projeto</div>
         <h1 className="ptit" style={{ marginTop: 8 }}>Cadastrar projeto</h1>
         <p className="pdesc" style={{ marginTop: 6 }}>{ehPatrocinador
-          ? 'O projeto entra ativo no portfólio, na fase de Iniciação. O Planejamento será liberado após a aprovação do G1.'
+          ? avisoInicial
           : 'O PMO preenche e envia. O projeto entra no portfólio depois que o patrocinador aprova o cadastro, que registra o gate G1.'}</p>
       </div>
       <div className="passos">
@@ -172,7 +173,7 @@ export function NovoProjetoPage() {
             <li>GP: {form.gerente || '—'}{form.arquiteto ? ` · Arquiteto: ${form.arquiteto}` : ''}</li>
             <li>{form.atividades.filter(a => a.nome.trim()).length} atividades · {form.riscos.filter(r => r.descricao.trim()).length} riscos · {montarEquipe(form, dados.tecnicos).length} pessoas na equipe</li>
           </ul>
-          <div className="msg info">O projeto entra <b>ativo</b>, na fase de <b>Iniciação</b>, com todos os gates pendentes. O Planejamento será liberado após a aprovação do G1.</div>
+          <div className="msg info">{avisoInicial}</div>
         </Confirmacao>
       )}
     </main>

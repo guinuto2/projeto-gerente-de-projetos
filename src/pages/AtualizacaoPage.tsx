@@ -122,7 +122,8 @@ export function AtualizacaoPage() {
   const [sel, setSel] = useState<string>(grupos[0] ? grupos[0].chave : '');
   const item = selecionaveis.find(i => chave(i) === sel) || (grupos[0] ? selecionaveis.find(i => chave(i) === grupos[0].chave) : undefined);
   const paiItem = item?.atividade.pai ? (dados.atividades[item.projeto.codigo] || []).find(a => a.codigo === item.atividade.pai) : undefined;
-  const bloqueioFase = item ? bloqueioFaseAtividade(item.projeto, item.atividade.fase) || (paiItem ? bloqueioFaseAtividade(item.projeto, paiItem.fase) : '') : '';
+  const listaDoProjeto = item ? dados.atividades[item.projeto.codigo] || [] : [];
+  const bloqueioFase = item ? bloqueioFaseAtividade(item.projeto, item.atividade.fase, listaDoProjeto) || (paiItem ? bloqueioFaseAtividade(item.projeto, paiItem.fase, listaDoProjeto) : '') : '';
   const [f, setF] = useState<Form | null>(item ? paraForm(item.atividade) : null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
