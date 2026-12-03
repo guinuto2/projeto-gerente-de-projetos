@@ -1,9 +1,9 @@
-import type { Atividade, Fase, MembroEquipe, Projeto } from '../types/models';
+import type { Atividade, Fase, Gate, MembroEquipe, Projeto } from '../types/models';
 import type { LinhaAtividade, TarefaModelo } from '../components/novo/formulario';
 import { FASES, NUMERO_FASE, porCodigo } from './constantes';
 import { datasDoItem } from './modelos';
 import { diferencaDiasCorridos, diasUteis } from './datas';
-import { conferirDatas } from './validacoes';
+import { conferirDatas, ordemFaseLiberacao } from './validacoes';
 import { iniciaria } from './dependencias';
 
 export const EQUIPES_ATIVIDADE = ['Systech', 'Cliente', 'Systech/Cliente', 'Systech/Fabricante', 'Systech/Cliente/Fabricante'] as const;
@@ -93,6 +93,32 @@ export function lerCronogramaJson(conteudo: string, inicioProjeto: string, equip
   for (const a of linhas) visitar(a.codigo);
   conferirHistoricoImportado(linhas);
   return { nome: texto(bruto.nome) ? bruto.nome.trim() : 'Cronograma importado', atividades: linhas.filter(a => !a.pai).sort(porCodigo), tarefas: linhas.filter((a): a is TarefaModelo => !!a.pai).sort(porCodigo) };
+}
+
+/** A fase inicial é a mais avançada com histórico; planejamento puro não libera fases. */
+export function faseInicialImportada(itens: Pick<LinhaAtividade, 'fase' | 'status' | 'percentual'>[]): Fase {
+  const ordem = Math.max(0, ...itens.filter(a => iniciaria(a.status || 'Planejado', a.percentual ?? 0)).map(a => ordemFaseLiberacao(a.fase)));
+  // O portal usa Encerramento como fase oficial do bloco paralelo pós-G3.
+  return ordem === 3 ? 'Encerramento' : FASES[ordem];
+}
+
+export const gatesAnterioresImportacao = (fase: Fase): string[] => ['G1', 'G2', 'G3'].slice(0, ordemFaseLiberacao(fase));
+export const INFO_GATE_IMPORTADO = 'Regularizado pelo cadastro de histórico importado. Não representa aprovação formal do responsável pelo Gate.';
+
+/** Regularização administrativa: não inventa aprovador, data ou parecer. */
+export function gateInicialImportado(g: Gate, fase: Fase): Gate {
+  return gatesAnterioresImportacao(fase).includes(g.gate)
+    ? { ...g, situacao: 'Aprovado', info: INFO_GATE_IMPORTADO, aprovadoPor: undefined, dataAprovacao: undefined, parecer: undefined }
+    : g;
+}
+
+export function avisoFaseInicial(itens: Pick<LinhaAtividade, 'fase' | 'status' | 'percentual'>[]): string {
+  const fase = faseInicialImportada(itens);
+  if (fase === 'Iniciação') return 'O projeto iniciará em Iniciação, com todos os Gates pendentes.';
+  const nome = fase === 'Encerramento' ? 'Monitoramento e Encerramento (em paralelo)' : fase;
+  const gates = gatesAnterioresImportacao(fase).join(', ');
+  const abertas = itens.filter(a => ordemFaseLiberacao(a.fase) < ordemFaseLiberacao(fase) && a.status !== 'Concluído' && a.status !== 'Cancelado').length;
+  return `O projeto iniciará na fase de ${nome}. ${gates} serão registrados como regularizados pela importação (sem aprovação formal); os demais Gates permanecerão pendentes.${abertas ? ` Atenção: há ${abertas} atividade(s)/subatividade(s) em aberto nas fases anteriores; a execução normal continua bloqueada até sua conclusão.` : ''}`;
 }
 
 /** Preserva o histórico fornecido, sem alterar Gates nem inventar horas ou data real. */

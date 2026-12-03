@@ -6,7 +6,7 @@ import { usePapel } from '../../state/PapelContext';
 import { useToast } from '../../state/ToastContext';
 import { config } from '../../config/config';
 import { estadoFase, progressoFase } from '../../lib/calculos';
-import { FASES, GATE_CAIXA } from '../../lib/constantes';
+import { FASES } from '../../lib/constantes';
 import { dma } from '../../lib/datas';
 import { Losango } from '../ui/Losango';
 import { TEMA } from '../../lib/tema';
@@ -112,31 +112,52 @@ export function CicloVida({ projeto: p, faseSel, aoSelecionar, aoDecidir }: Prop
         </div>
       </div>
       {gate && (
-        <div className="gateBox" style={{ background: GATE_CAIXA[gate.situacao] || '#F3F3F4' }}>
-          <Losango texto={gate.gate} situacao={gate.situacao} grande />
-          <button type="button" className="fechar" aria-label="Fechar gate" style={{ order: 9 }} onClick={() => setGateAberto(null)}>×</button>
-          <div style={{ flex: 1, minWidth: 220 }}>
-            <div style={{ fontWeight: 600 }}>{gate.nome} · {gate.situacao}{gate.data ? ` · previsto para ${dma(gate.data)}` : ''}</div>
-            {gate.info && <div className="sub" style={{ fontSize: 13, marginTop: 2 }}>{gate.info}</div>}
-            {gate.situacao === 'Aprovado' && (gate.aprovadoPor || gate.dataAprovacao) && (
-              <div className="sub" style={{ fontSize: 13, marginTop: 4, color: TEMA.vinho }}>
-                Aprovado{gate.aprovadoPor ? ` por ${gate.aprovadoPor}` : ''}{gate.dataAprovacao ? ` em ${dma(gate.dataAprovacao)}` : ''}{gate.parecer ? ` · ${gate.parecer}` : ''}
+        <div className={`gateBox gateCartao gate-${gate.situacao === 'Aprovado' ? 'aprovado' : gate.situacao === 'Aguardando aprovação' ? 'aguardando' : 'pendente'}`}>
+          <div className="gateTopo">
+            <Losango texto={gate.gate} situacao={gate.situacao} />
+            <div className="gateTitulo">
+              <div className="gateNome">
+                <b>{gate.gate} · {gate.nome.replace(new RegExp(`^${gate.gate}\\s*·\\s*`), '')}</b>
+                <span className="gateSituacao">{gate.situacao}</span>
+              </div>
+              {gate.data && <span className="gateData">Previsto para {dma(gate.data)}</span>}
+            </div>
+            {gate.situacao !== 'Aprovado' && !bloqueio && (
+              <div className="gateAcoes">
+                {gate.situacao === 'Pendente' && pode('solicitarGate') && !podeAprovar && <button type="button" className="btn pq" disabled={checklist.some(i => i.ok === false)} onClick={() => solicitar(gate)}>Solicitar aprovação</button>}
+                {podeAprovar && <button type="button" className="btn pq ok" onClick={() => aoDecidir(gate)}>{gate.situacao === 'Aguardando aprovação' ? 'Analisar pedido do PMO' : `Aprovar ${gate.gate}`}</button>}
               </div>
             )}
-            {gate.situacao === 'Pendente' && gate.parecer && <div className="sub" style={{ fontSize: 13, marginTop: 4, color: 'var(--txt-erro)' }}>Devolvido: {gate.parecer}</div>}
-            {bloqueio && gate.situacao !== 'Aprovado' && <div className="sub" style={{ fontSize: 13, marginTop: 4 }}>Só pode ser aprovado depois do {bloqueio.gate}.</div>}
-            {checklist.length > 0 && gate.situacao !== 'Aprovado' && (
-              <ul className="checkGate">
-                {checklist.map(i => <li key={i.texto} className={i.ok === false ? 'nao' : i.ok ? 'sim' : 'talvez'}><span aria-hidden="true">{i.ok === false ? '✗' : i.ok ? '✓' : '–'}</span>{i.texto}</li>)}
-              </ul>
-            )}
-            {!bloqueio && gate.situacao === 'Aguardando aprovação' && !podeAprovar && <div className="sub" style={{ fontSize: 13, marginTop: 4 }}>Aguardando a decisão do patrocinador.</div>}
+            <button type="button" className="fechar" aria-label="Fechar gate" onClick={() => setGateAberto(null)}>×</button>
           </div>
-          {gate.situacao !== 'Aprovado' && !bloqueio && (
-            <div className="gateAcoes">
-              {gate.situacao === 'Pendente' && pode('solicitarGate') && !podeAprovar && <button type="button" className="btn pq" disabled={checklist.some(i => i.ok === false)} onClick={() => solicitar(gate)}>Solicitar aprovação</button>}
-              {podeAprovar && <button type="button" className="btn pq ok" onClick={() => aoDecidir(gate)}>{gate.situacao === 'Aguardando aprovação' ? 'Analisar pedido do PMO' : `Aprovar ${gate.gate}`}</button>}
+          {(gate.info || (gate.situacao === 'Aprovado' && (gate.aprovadoPor || gate.dataAprovacao)) || (gate.situacao === 'Pendente' && gate.parecer) || (bloqueio && gate.situacao !== 'Aprovado') || (!bloqueio && gate.situacao === 'Aguardando aprovação' && !podeAprovar)) && (
+            <div className="gateNotas">
+              {gate.info && <p>{gate.info}</p>}
+              {gate.situacao === 'Aprovado' && (gate.aprovadoPor || gate.dataAprovacao) && (
+                <p className="gateOk">Aprovado{gate.aprovadoPor ? ` por ${gate.aprovadoPor}` : ''}{gate.dataAprovacao ? ` em ${dma(gate.dataAprovacao)}` : ''}{gate.parecer ? ` · ${gate.parecer}` : ''}</p>
+              )}
+              {gate.situacao === 'Pendente' && gate.parecer && <p className="gateErro">Devolvido: {gate.parecer}</p>}
+              {bloqueio && gate.situacao !== 'Aprovado' && <p>Só pode ser aprovado depois do {bloqueio.gate}.</p>}
+              {!bloqueio && gate.situacao === 'Aguardando aprovação' && !podeAprovar && <p>Aguardando a decisão do patrocinador.</p>}
             </div>
+          )}
+          {checklist.length > 0 && gate.situacao !== 'Aprovado' && (
+            <ul className="checkGate">
+              {checklist.map(i => (
+                <li key={i.texto} className={i.ok === false ? 'nao' : i.ok ? 'sim' : 'talvez'}>
+                  <span className="checkIco" aria-hidden="true">{i.ok === false ? '!' : i.ok ? '✓' : '–'}</span>
+                  <span className="checkTexto">
+                    {i.texto}
+                    {i.itens && i.itens.length > 0 && (
+                      <span className="checkItens">
+                        {i.itens.slice(0, 10).map(c => <span key={c} className="checkItem">{c}</span>)}
+                        {i.itens.length > 10 && <span className="checkMais">+{i.itens.length - 10}</span>}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

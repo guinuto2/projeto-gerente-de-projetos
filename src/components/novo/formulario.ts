@@ -4,7 +4,7 @@ import { gerentesParaCadastro, tecnicoPorNome } from '../../lib/pessoas';
 import { dia, diasUteis, diaUtil, diferencaDiasCorridos, linhas, somarDiasCorridos, somarDiasUteis, hojeIso } from '../../lib/datas';
 import { CRONOGRAMA_SYSTECH, RISCOS_SYSTECH } from '../../lib/modeloSystech';
 import { NUMERO_FASE, codigoDaFase } from '../../lib/constantes';
-import { progressoImportado } from '../../lib/importarCronograma';
+import { progressoImportado, faseInicialImportada, gateInicialImportado } from '../../lib/importarCronograma';
 
 const diaUtilIso = (s: string) => { const d = dia(s); return !!d && diaUtil(d); };
 
@@ -138,6 +138,7 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnic
       ...progressoImportado(t), pai: t.pai, observacao: '', lancada: t.status === 'Concluído' || t.status === 'Em andamento',
       ...(t.responsavel ? { responsavel: t.responsavel } : {}), ...(t.horasPlanejadas ? { horasPlanejadas: t.horasPlanejadas } : {}), ...(t.predecessoras?.length ? { predecessoras: t.predecessoras } : {}) });
   }
+  const faseInicial = situacao === 'Ativo' ? faseInicialImportada(atividades) : 'Iniciação';
   const fimDaFase = (fase: Fase) => atividades.filter(a => a.fase === fase).map(a => a.termino).sort().pop() || '';
   const gate = (fase: Fase, g: string, nome: string, data: string, info = '', sit: Gate['situacao'] = 'Pendente'): Gate => ({ fase, gate: g, nome, situacao: sit, data, info });
   const riscos: Risco[] = f.riscos.filter(r => r.descricao.trim()).map(r => ({
@@ -145,7 +146,7 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnic
   }));
   return {
     projeto: {
-      codigo, nome: f.nome.trim(), cliente: f.cliente.trim(), tipo: f.tipo, fase: 'Iniciação', farol: 'Verde', situacaoCadastro: situacao,
+      codigo, nome: f.nome.trim(), cliente: f.cliente.trim(), tipo: f.tipo, fase: faseInicial, farol: 'Verde', situacaoCadastro: situacao,
       gerente: f.gerente.trim(), arquiteto: f.arquiteto.trim(), patrocinador: f.patrocinador.trim(), contrato: f.contrato.trim(), dataAssinatura: f.dataAssinatura || undefined, modeloFaturamento: f.modeloFaturamento || undefined, parceiro: f.parceiro.trim() || undefined,
       inicio: f.inicio, terminoBaseline: f.termino, terminoPrevisto: f.termino, objetivo: f.objetivo.trim(),
       escopoIncluido: linhas(f.escopoIncluido), escopoExcluido: linhas(f.escopoExcluido), premissas: linhas(f.premissas),
@@ -156,7 +157,7 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnic
         gate('Planejamento', 'G2', 'G2 · Linha de base aprovada', fimDaFase('Planejamento')),
         gate('Execução', 'G3', 'G3 · Aceite por marco', fimDaFase('Execução')),
         gate('Encerramento', 'G4', 'G4 · Termo de aceite final', fimDaFase('Encerramento') || f.termino)
-      ]
+      ].map(g => gateInicialImportado(g, faseInicial))
     },
     atividades,
     riscos

@@ -63,7 +63,7 @@ export function ProjetoPage() {
       contagem: papel === 'Técnico' ? (dados.decisoes[p.codigo] || []).length : pendenciasAbertas(dados, p.codigo).length },
     { id: 'escopo', rotulo: 'Escopo e premissas' },
     { id: 'documentos', rotulo: 'Documentos' },
-    { id: 'acompanhamento', rotulo: 'Acompanhamento', contagem: (dados.atividades[p.codigo] || []).filter(a => a.pai && a.status !== 'Concluído' && a.status !== 'Cancelado').length },
+    { id: 'acompanhamento', rotulo: 'Acompanhamento' },
     { id: 'historico', rotulo: 'Histórico' }
   ];
   // o técnico não vê escopo, riscos, pendências nem o histórico

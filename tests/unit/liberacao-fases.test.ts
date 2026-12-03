@@ -53,3 +53,18 @@ test('subatividade não contorna o gate da principal e mudança de fase não tra
   const existente = atividadeTeste({ status: 'Concluído', percentual: 100 });
   assert.deepEqual(conferirLiberacaoAtividade(p, existente, { ...existente, observacao: 'Registro antigo' }), []);
 });
+
+
+test('mesmo com Gates aprovados, atividades anteriores em aberto bloqueiam novos registros de execução', () => {
+  const p = projetoNaFase('Execução', 2);
+  const a = atividadeTeste();
+  const anterior = atividadeTeste({ codigo: '2.0', fase: 'Planejamento', status: 'Planejado' });
+  const lista = [anterior, a];
+  assert.match(bloqueioFaseAtividade(p, 'Execução', lista), /conclusão das fases anteriores: Planejamento/);
+  assert.match(conferirLiberacaoAtividade(p, a, { ...a, status: 'Em andamento' }, lista).join(), /Planejamento/);
+  assert.deepEqual(conferirLiberacaoAtividade(p, a, { ...a, observacao: 'Planejamento' }, lista), []);
+  assert.deepEqual(conferirLiberacaoAtividade(p, a, { ...a, status: 'Em andamento' }, [{ ...anterior, status: 'Concluído', percentual: 100 }, a]), []);
+  assert.deepEqual(conferirLiberacaoAtividade(p, a, { ...a, status: 'Em andamento' }, [{ ...anterior, status: 'Cancelado' }, a]), []);
+  const paralelo = projetoNaFase('Encerramento', 3);
+  assert.equal(bloqueioFaseAtividade(paralelo, 'Encerramento', [atividadeTeste({ fase: 'Monitoramento' })]), '');
+});

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { comResponsavelHerdado } from '../lib/responsavel';
 import type { Arquivo, Atividade, Dados, Gate, NovaReuniao, NovoProjeto, Notificacao, Pendencia, Projeto, RegistroHistorico, Risco, Tecnico } from '../types/models';
-import { atividadesImportadas, conferirHistoricoImportado, conferirImportacaoExistente, lerCronogramaJson } from '../lib/importarCronograma';
+import { atividadesImportadas, conferirHistoricoImportado, conferirImportacaoExistente, lerCronogramaJson, faseInicialImportada, gatesAnterioresImportacao, gateInicialImportado, INFO_GATE_IMPORTADO } from '../lib/importarCronograma';
 import type { CronogramaImportado } from '../lib/importarCronograma';
 import { PROXIMA_FASE } from '../lib/constantes';
 import { diasUteis } from '../lib/datas';
@@ -97,7 +97,7 @@ interface PortalValor {
   /** colunas de "lançar para o técnico" e pré-requisitos existem no SharePoint */
   tarefasGravaveis: boolean;
   removerGatesRepetidos(cod: string): Promise<number>;
-  /** rascunho → "Em aprovação" (PMO) ou → "Ativo" em Iniciação, com gates pendentes (PMO) */
+  /** rascunho → "Em aprovação" ou → "Ativo" na fase inicial do histórico (PMO) */
   submeterRascunho(cod: string, modo: 'aprovacao' | 'ativar'): Promise<void>;
   excluirProjeto(cod: string, opcoes: { documentos: boolean }): Promise<void>;
   /** depois da exclusão: avisa equipe, PMO e patrocinador (recebe a foto do projeto tirada antes de excluir) */
@@ -788,18 +788,23 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
-        // Ativar o cadastro não equivale a aprovar o termo de abertura.
+        // A ativação usa a mesma fase inicial do cadastro direto.
+        const fase = faseInicialImportada(novoProj.atividades);
+        if (fase !== 'Iniciação' && papel !== 'PMO') throw new Error('Somente o PMO pode regularizar histórico de execução.');
+        if (novoProj.atividades.some(a => iniciaria(a.status, a.percentual))) conferirHistoricoImportado(novoProj.atividades, fonte.hoje());
         const pendente = { situacao: 'Pendente' as const, aprovadoPor: '', dataAprovacao: '', parecer: '' };
-        const ativo: Projeto = { ...p, situacaoCadastro: 'Ativo', fase: 'Iniciação', fases: [] };
+        const ativo: Projeto = { ...p, situacaoCadastro: 'Ativo', fase, fases: [] };
         for (const g of p.fases) {
-          const campos = { ...pendente, ...(g.gate === 'G1' ? { info: 'Aprovação do termo de abertura pelo PMO.' } : {}) };
-          if (g.situacao !== 'Pendente' || g.aprovadoPor || g.dataAprovacao || g.parecer || (campos.info && campos.info !== g.info)) await fonte.salvarGate(p, g, campos);
+          const regularizado = gatesAnterioresImportacao(fase).includes(g.gate);
+          const campos = regularizado ? { ...pendente, situacao: 'Aprovado' as const, info: INFO_GATE_IMPORTADO }
+            : { ...pendente, ...(g.gate === 'G1' ? { info: 'Aprovação do termo de abertura pelo PMO.' } : {}) };
+          if (g.situacao !== campos.situacao || g.aprovadoPor || g.dataAprovacao || g.parecer || (campos.info && campos.info !== g.info)) await fonte.salvarGate(p, g, campos);
           ativo.fases.push({ ...g, ...campos });
         }
-        for (const g of gatesFaltantes(ativo)) ativo.fases.push(await fonte.criarGate(p, g));
-        await fonte.salvarProjeto(p, { situacaoCadastro: 'Ativo', fase: 'Iniciação' });
+        for (const g of gatesFaltantes(ativo)) ativo.fases.push(await fonte.criarGate(p, gateInicialImportado(g, fase)));
+        await fonte.salvarProjeto(p, { situacaoCadastro: 'Ativo', fase });
         aplicar({ ...dados, projetos: dados.projetos.map(x => x.codigo !== cod ? x : ativo) });
-        notificar(fonte, [pmosDe(p), patrocinadoresDe(ativo), ...emailsEquipePermitida(ativo, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${p.codigo}`, texto: `${usuario} criou o projeto “${p.nome}”. O projeto está ativo, na fase de Iniciação.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'projeto' });
+        notificar(fonte, [pmosDe(p), patrocinadoresDe(ativo), ...emailsEquipePermitida(ativo, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${p.codigo}`, texto: `${usuario} criou o projeto “${p.nome}”. O projeto está ativo, na fase de ${fase}.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'projeto' });
         if (config.emailAoCriarProjeto && fonte.enviarEmail) {
           const { assunto, html } = emailProjetoCriadoPeloPmo({ ...novoProj, projeto: ativo }, usuario);
           fonte.enviarEmail(assunto, html, destinatarios(pmosDe(p), patrocinadoresDe(ativo)) || undefined).catch(() => undefined);
@@ -980,8 +985,15 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           const faltas = pendenciasCadastroPersistido(dados, novoProjeto.projeto, novoProjeto.atividades, fonte.hoje(), false);
           if (faltas.length) throw new Error('Não foi possível concluir o cadastro: ' + faltas.join('; ') + '.');
         }
-        if (novoProjeto.projeto.situacaoCadastro === 'Ativo' && (novoProjeto.projeto.fase !== 'Iniciação' || novoProjeto.projeto.fases.some(g => g.situacao !== 'Pendente'))) {
-          throw new Error('Um novo projeto ativo deve começar em Iniciação, com todos os gates pendentes.');
+        if (novoProjeto.projeto.situacaoCadastro === 'Ativo') {
+          const fase = faseInicialImportada(novoProjeto.atividades);
+          const anteriores = gatesAnterioresImportacao(fase);
+          const gates = novoProjeto.projeto.fases;
+          if (novoProjeto.projeto.fase !== fase || gates.length !== 4 || ['G1', 'G2', 'G3', 'G4'].some(id => gates.filter(g => g.gate === id).length !== 1) || gates.some(g => anteriores.includes(g.gate)
+            ? g.situacao !== 'Aprovado' || g.info !== INFO_GATE_IMPORTADO || !!(g.aprovadoPor || g.dataAprovacao || g.parecer)
+            : g.situacao !== 'Pendente')) {
+            throw new Error(`O projeto deve começar em ${fase}, com os gates anteriores regularizados pelo histórico e os demais gates pendentes.`);
+          }
         }
         await fonte.criarProjeto(novoProjeto);
         if (fonte.modo === 'sharepoint') { aplicar(await garantirGates(fonte, await fonte.carregar())); return; }
@@ -1054,7 +1066,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       async enviarEmailCriacao(novoProjeto) {
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
         notificar(fonte, [patrocinadoresDe(novoProjeto.projeto), ...emailsEquipePermitida(novoProjeto.projeto, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${novoProjeto.projeto.codigo}`, texto: `${usuario} criou o projeto “${novoProjeto.projeto.nome}” (${novoProjeto.projeto.cliente}).`, link: `/projeto/${encodeURIComponent(novoProjeto.projeto.codigo)}`, tipo: 'projeto' });
-        // Projeto ativo em Iniciação: avisa gerente (ou PMO) e patrocinadores.
+        // Projeto ativo: avisa gerente (ou PMO) e patrocinadores.
         const para = destinatarios(pmosDe(novoProjeto.projeto), patrocinadoresDe(novoProjeto.projeto));
         const { assunto, html } = emailProjetoCriadoPeloPmo(novoProjeto, usuario);
         return fonte.enviarEmail(assunto, html, para || undefined);

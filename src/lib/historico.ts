@@ -4,6 +4,7 @@
  */
 import type { Atividade, Dados, MembroEquipe, NovaReuniao, NovoProjeto, Pendencia, Projeto, Risco } from '../types/models';
 import { dma } from './datas';
+import { faseInicialImportada } from './importarCronograma';
 
 export interface Lancamento { cod: string; tipo: string; acao: string; descricao: string; item?: string; antes?: string; depois?: string }
 
@@ -74,7 +75,7 @@ export function descrever(nome: string, args: unknown[], d: Dados, resultado: un
   switch (nome) {
     case 'criarProjeto': {
       const { projeto: p, atividades, riscos } = args[0] as NovoProjeto;
-      const situacao = p.situacaoCadastro === 'Rascunho' ? 'salvo como rascunho' : p.situacaoCadastro === 'Ativo' ? 'ativo em Iniciação' : 'enviado para aprovação do patrocinador';
+      const situacao = p.situacaoCadastro === 'Rascunho' ? 'salvo como rascunho' : p.situacaoCadastro === 'Ativo' ? `ativo em ${p.fase}${p.fase !== 'Iniciação' ? ' (Gates anteriores regularizados pela importação)' : ''}` : 'enviado para aprovação do patrocinador';
       return { cod: p.codigo, tipo: 'Projeto', acao: 'Criou', descricao: `Projeto ${p.codigo} criado · ${p.nome} · ${situacao} · ${atividades.length} atividades, ${riscos.length} riscos, ${p.equipe.length} pessoas na equipe` };
     }
     case 'editarProjeto': {
@@ -88,7 +89,7 @@ export function descrever(nome: string, args: unknown[], d: Dados, resultado: un
       return { cod, tipo: 'Projeto', acao: 'Excluiu', descricao: `Projeto excluído com ${n('atividades')} atividades, ${n('riscos')} riscos e ${n('pendencias')} pendências${(args[1] as { documentos?: boolean })?.documentos ? '; pasta de documentos enviada para a lixeira' : ''}` };
     }
     case 'submeterRascunho':
-      return { cod, tipo: 'Projeto', acao: args[1] === 'ativar' ? 'Ativou o rascunho' : 'Enviou o rascunho para aprovação', descricao: projetoDe(d, cod)?.nome || cod };
+      return { cod, tipo: 'Projeto', acao: args[1] === 'ativar' ? 'Ativou o rascunho' : 'Enviou o rascunho para aprovação', descricao: args[1] === 'ativar' ? `${projetoDe(d, cod)?.nome || cod} · fase inicial: ${faseInicialImportada(d.atividades[cod] || [])}` : projetoDe(d, cod)?.nome || cod };
     case 'criarAtividade': {
       const a = args[1] as Atividade;
       return { cod, tipo: tipoAtv(a), acao: 'Criou', item: a.codigo, depois: retrato(a), descricao: `${a.codigo} · ${a.nome} (${a.fase}, ${data(a.inicio)} a ${data(a.termino)})${a.pai ? ` dentro de ${a.pai}` : ''}` };

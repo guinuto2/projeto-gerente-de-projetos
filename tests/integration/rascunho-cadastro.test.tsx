@@ -157,3 +157,31 @@ test('G1 manual: projeto ativo avança para Planejamento apenas na aprovação',
   assert.match(email.assunto, /G1 aprovado/);
   assert.match(email.html, /avançou para a fase/);
 });
+
+test('histórico importado: criação e ativação já em Execução, sem atribuir aprovação formal', async () => {
+  const p = completo(), d = cenario(p);
+  const atividades = [
+    atividadeTeste({ codigo: '1.0', fase: 'Iniciação', status: 'Concluído', percentual: 100 }),
+    atividadeTeste({ codigo: '2.0', fase: 'Planejamento', status: 'Concluído', percentual: 100 }),
+    atividadeTeste({ codigo: '3.0', status: 'Em andamento', percentual: 0 }),
+    atividadeTeste({ codigo: '4.0', fase: 'Monitoramento' }),
+  ];
+  const form = { ...formVazio(), codigo: 'NOVO-02', nome: p.nome, cliente: p.cliente, tipo: p.tipo, gerente: p.gerente,
+    inicio: p.inicio, termino: p.terminoPrevisto, objetivo: p.objetivo, modeloFaturamento: p.modeloFaturamento!, equipe: p.equipe, atividades };
+  const novo = montarProjeto(form, 'Ativo', d.tecnicos);
+  assert.equal(novo.projeto.fase, 'Execução');
+  assert.deepEqual(novo.projeto.fases.map(g => g.situacao), ['Aprovado', 'Aprovado', 'Pendente', 'Pendente']);
+  assert.equal(bloqueioFaseAtividade(novo.projeto, 'Execução', novo.atividades), '');
+  assert.match(bloqueioFaseAtividade(novo.projeto, 'Monitoramento', novo.atividades), /G3/);
+  const direto = capturar(d);
+  await direto.portal.criarProjeto(novo);
+  assert.deepEqual(direto.gravacoes.find(g => g.metodo === 'criarProjeto')?.args[0], novo);
+  assert.match(emailProjetoCriadoPeloPmo(novo, 'PMO').html, /Execução.*regularizados/);
+  const rascunho = montarProjeto({ ...form, codigo: p.codigo }, 'Rascunho', d.tecnicos);
+  const ativacao = capturar({ ...d, projetos: [rascunho.projeto], atividades: { [p.codigo]: rascunho.atividades } });
+  await ativacao.portal.submeterRascunho(p.codigo, 'ativar');
+  assert.deepEqual(ativacao.gravacoes.find(g => g.metodo === 'salvarProjeto')?.args[1], { situacaoCadastro: 'Ativo', fase: 'Execução' });
+  const gates = ativacao.gravacoes.filter(g => g.metodo === 'salvarGate').map(g => g.args[2] as Partial<Projeto['fases'][number]>);
+  assert.equal(gates.length, 2);
+  assert.ok(gates.every(g => g.situacao === 'Aprovado' && !g.aprovadoPor && !g.dataAprovacao && g.info?.includes('Não representa aprovação formal')));
+});
