@@ -760,3 +760,33 @@ html:has(.fundoDr), body:has(.fundoDr) { overflow: hidden; }
   .consultaAlternar span { display: none; }
   .consultaCorpo.semLista { grid-template-rows: minmax(0, 1fr); }
 }
+
+/* ---------- aba do técnico: atividades que abrem as tarefas ---------- */
+.tecAtividades { display: flex; flex-direction: column; gap: 8px; }
+.tecAtv { border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); overflow: hidden; }
+.tecAtv.aberta { border-color: var(--campo); }
+.tecAtvBotao { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: transparent;
+  color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.tecAtvBotao:hover { background: var(--cinza); }
+.tecAtvBotao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.tecAtvSeta { flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--medio); font-size: 11px; }
+.tecAtv.aberta .tecAtvSeta { background: var(--cinza); }
+.tecAtvTexto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tecAtvNome { display: flex; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tecAtvCod { flex-shrink: 0; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--vinho); padding-top: 2px; }
+.tecAtvMeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--suave); }
+.tecAtvProgresso { flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tecAtvBarra { width: 120px; height: 6px; border-radius: 2px; background: var(--borda2); overflow: hidden; }
+.tecAtvBarra > span { display: block; height: 100%; background: var(--texto); }
+.tecAtv.feita .tecAtvBarra > span { background: #1F6B45; }
+.tecAtv.feita .tecAtvNome { color: var(--medio); }
+.tecAtvTarefas { border: 0; border-top: 1px solid var(--borda); border-radius: 0; margin-left: 0; }
+.tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 48px; }
+/* dentro do projeto, o código do projeto em cada tarefa é redundante */
+.tecAtvTarefas .tecProj { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .tecAtvBotao { flex-wrap: wrap; }
+  .tecAtvProgresso { width: 100%; padding-left: 34px; }
+  .tecAtvBarra { flex: 1 1 auto; width: auto; }
+  .tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 20px; }
+}
