@@ -122,22 +122,26 @@ export function conferirDatas(a: Atividade, p: Projeto, lista: Atividade[], modo
   return { erros, avisos };
 }
 
-/** 3. Checklist dos gates G3 (fim da execução) e G4 (encerramento). temTrd: null = não verificado (piloto). */
-export function checklistGate(gate: string, p: Projeto, d: Dados, temTrd: boolean | null): { ok: boolean | null; texto: string }[] {
+/** 3. Checklist dos gates G3 (fim da execução) e G4 (encerramento). temTrd: null = não verificado (piloto).
+ *  `itens` traz os códigos do que falta (a tela mostra como etiquetas). */
+export function checklistGate(gate: string, p: Projeto, d: Dados, temTrd: boolean | null): { ok: boolean | null; texto: string; itens?: string[] }[] {
   const atv = (d.atividades[p.codigo] || []);
+  const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
   if (gate === 'G3') {
     const abertas = atv.filter(a => a.fase === 'Execução' && aberta(a));
-    return [{ ok: !abertas.length, texto: abertas.length ? `${abertas.length} atividade(s) da Execução ainda aberta(s): ${abertas.slice(0, 6).map(a => a.codigo).join(', ')}${abertas.length > 6 ? '…' : ''}` : 'Atividades da Execução concluídas ou canceladas' }];
+    return [abertas.length
+      ? { ok: false, texto: `${plural(abertas.length, 'atividade da Execução ainda aberta', 'atividades da Execução ainda abertas')}`, itens: abertas.map(a => a.codigo) }
+      : { ok: true, texto: 'Atividades da Execução concluídas ou canceladas' }];
   }
   if (gate !== 'G4') return [];
   const abertas = atv.filter(aberta);
   const riscos = (d.riscos[p.codigo] || []).filter((r: Risco) => r.situacao !== 'Fechado' && r.situacao !== 'Mitigado');
   const pend = (d.pendencias[p.codigo] || []).filter((x: Pendencia) => x.situacao === 'Aberta');
   return [
-    { ok: !abertas.length, texto: abertas.length ? `${abertas.length} atividade(s) ainda aberta(s): ${abertas.slice(0, 6).map(a => a.codigo).join(', ')}${abertas.length > 6 ? '…' : ''}` : 'Todas as atividades concluídas ou canceladas' },
-    { ok: !riscos.length, texto: riscos.length ? `${riscos.length} risco(s) ainda aberto(s): ${riscos.slice(0, 6).map(r => r.codigo).join(', ')}` : 'Riscos fechados ou mitigados' },
-    { ok: !pend.length, texto: pend.length ? `${pend.length} pendência(s) aberta(s): ${pend.slice(0, 6).map(x => x.codigo).join(', ')}` : 'Pendências respondidas' },
-    { ok: temTrd, texto: temTrd === null ? 'Termo de aceite (TRD): não verificado no modo piloto' : temTrd ? 'Termo de aceite (TRD) na pasta do projeto' : 'Falta o termo de aceite (TRD) na pasta do projeto — envie um arquivo com “TRD” ou “termo de aceite” no nome' }
+    abertas.length ? { ok: false, texto: plural(abertas.length, 'atividade ainda aberta', 'atividades ainda abertas'), itens: abertas.map(a => a.codigo) } : { ok: true, texto: 'Todas as atividades concluídas ou canceladas' },
+    riscos.length ? { ok: false, texto: plural(riscos.length, 'risco ainda aberto', 'riscos ainda abertos'), itens: riscos.map(r => r.codigo) } : { ok: true, texto: 'Riscos fechados ou mitigados' },
+    pend.length ? { ok: false, texto: plural(pend.length, 'pendência aberta', 'pendências abertas'), itens: pend.map(x => x.codigo) } : { ok: true, texto: 'Pendências respondidas' },
+    { ok: temTrd, texto: temTrd === null ? 'Termo de aceite (TRD): não verificado no modo piloto' : temTrd ? 'Termo de aceite (TRD) na pasta do projeto' : 'Falta o termo de aceite (TRD) na pasta do projeto — envie um arquivo com “TRD” ou “termo de aceite” no nome' },
   ];
 }
 

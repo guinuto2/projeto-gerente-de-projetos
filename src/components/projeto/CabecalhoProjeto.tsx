@@ -21,6 +21,10 @@ export function CabecalhoProjeto({ projeto: p }: { projeto: Projeto }) {
   const [fundo, texto] = SELO_FAROL[p.farol] || SELO_FAROL.Verde;
   const patrocinador = ehPatrocinador(papel);
   const dv = desvio(p);
+  // equipe: linhas ainda sem pessoa ("[GP a definir]", "A preencher…") aparecem como "a definir"
+  const semPessoa = (nome: string) => !nome.trim() || nome.trim().startsWith('[') || /^a (preencher|definir)/i.test(nome.trim());
+  const equipe = p.equipe.filter(m => m.nome.trim() || m.funcao.trim());
+  const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).map((x, i, l) => (i === 0 || i === l.length - 1 ? x[0] : '')).join('').toUpperCase().slice(0, 2);
   const ficha: [string, string][] = [
     ['Cliente', p.cliente], ['Gerente de projeto', p.gerente], ['Arquiteto', p.arquiteto],
     ['Assinatura do contrato', p.dataAssinatura ? dma(p.dataAssinatura) : '—'], ['Início', dma(p.inicio)]
@@ -66,6 +70,24 @@ export function CabecalhoProjeto({ projeto: p }: { projeto: Projeto }) {
           <div className="ficha">
             {p.objetivo && <div className="fichaObjetivo"><div className="r">Objetivo completo</div><div className="v">{p.objetivo}</div></div>}
             {fichaConteudo}
+            {/* equipe do projeto (o patrocinador só consulta) */}
+            <div className="fichaEquipe">
+              <div className="r">Equipe do projeto <span className="fichaEquipeN">{equipe.length}</span></div>
+              {equipe.length ? (
+                <ul className="fichaEquipeLista">
+                  {equipe.map((m, i) => (
+                    <li key={`${m.email || m.nome}-${i}`} className={semPessoa(m.nome) ? 'aDefinir' : undefined}>
+                      <span className="fichaEquipeIni" aria-hidden="true">{semPessoa(m.nome) ? '?' : iniciais(m.nome)}</span>
+                      <span className="fichaEquipeTexto">
+                        <span className="fichaEquipeNome">{semPessoa(m.nome) ? 'A definir' : m.nome}</span>
+                        <span className="fichaEquipeFuncao">{[m.funcao, m.empresa].filter(Boolean).join(' · ')}</span>
+                        {m.email && <a className="fichaEquipeEmail" href={`mailto:${m.email}`} title={m.email}>{m.email}</a>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <div className="v">— nenhuma pessoa cadastrada —</div>}
+            </div>
           </div>
         </details>
       ) : <div className="ficha">{fichaConteudo}</div>}
