@@ -33,7 +33,8 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- cantos, bordas e superfícies: discretos e iguais em tudo ---------- */
 .card, .kpi, .pcard, .modal, .drawer, .sinoCaixa, .menuCaixa, .tecGrupo { border-radius: var(--raio); box-shadow: none; }
-.btn { border-radius: var(--raio); }
+.btn, .passo { border-radius: var(--raio); }
+:root[data-theme="dark"] .passo.on b { color: inherit; }
 .selo, .sf { border-radius: 4px; padding: 3px 8px; }
 .tg { border-radius: 4px; }
 .h2 { font-weight: 700; letter-spacing: -0.01em; }
@@ -51,9 +52,22 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 :root[data-theme="dark"] .chip.on { color: var(--texto); background: transparent; border-color: transparent; border-bottom-color: var(--vinho); }
 
 /* ---------- portfólio: os indicadores numa faixa única, com divisórias ---------- */
-.kpis { gap: 0; background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
-.kpis .kpi { border: 0; border-radius: 0; background: transparent; }
-.kpis .kpi + .kpi { border-left: 1px solid var(--borda2); }
+/* o espaço de 1 px entre os indicadores é a própria divisória: funciona com 5, 3 ou 2 colunas */
+.kpis { gap: 1px; background: var(--borda2); border: 1px solid var(--borda); border-radius: var(--raio); overflow: hidden; }
+.kpis .kpi { border: 0; border-radius: 0; background: var(--superficie); }
+/* Os dois perfis de patrocínio exibem três indicadores, sem colunas vazias. */
+.kpis.kpisPatrocinador { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* o último indicador ocupa o que sobrar da fileira (sem célula vazia) */
+@media (max-width: 1180px) { .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+2) { grid-column: span 2; } .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
+@media (max-width: 860px) {
+  .kpis.kpisPatrocinador { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+2), .kpis:not(.kpis4) > .kpi:last-child:nth-child(3n+1) { grid-column: auto; }
+  /* mesma força da regra acima e depois dela: em 2 colunas, o último ímpar ocupa a fileira inteira */
+  .kpis:not(.kpisTecnico) > .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+/* indicador único do técnico: cartão normal */
+.kpis.kpisTecnico { gap: 16px; background: transparent; border: 0; border-radius: 0; overflow: visible; }
+.kpis.kpisTecnico .kpi { border: 1px solid var(--borda); border-radius: var(--raio); }
 .pnome { color: var(--texto); font-weight: 700; }
 .pcard:hover { border-color: var(--campo); }
 
@@ -62,8 +76,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .nav a { color: var(--lateralTxt); }
 .nav a.ativo { background: var(--lateralAtivo); box-shadow: none; color: #FFFFFF; }
 
-@media (min-width: 761px) {
-@media (min-width: 761px) {
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
   /* o conteúdo abre espaço para a barra (só depois do login, quando o cabeçalho existe) */
   #root:has(> .header) { padding-left: 240px; }
   .header {
@@ -75,15 +88,9 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
     max-width: none; margin: 0; min-height: 100%; box-sizing: border-box;
     padding: 22px 14px 16px; gap: 18px 4px; flex-wrap: nowrap;
     display: grid; align-items: center;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-rows: auto auto auto auto 1fr auto;
-    grid-template-areas:
-      "aniversario aniversario aniversario"
-      "logo logo logo"
-      "nav nav nav"
-      "data data data"
-      ". . ."
-      "usuario agenda sino";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto auto auto;
+    grid-template-areas: "aniversario" "logo" "nav" "data" "." "agenda" "sino" "usuario";
   }
   .logoAniversarioHeader { grid-area: aniversario; width: 150px; max-height: none; margin-left: 8px; order: 0; }
   .logo { grid-area: logo; padding: 0 8px; gap: 10px; }
@@ -94,11 +101,38 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: var(--raio); white-space: normal; }
   .nav a:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
   .dataSimulada { grid-area: data; margin: 0 8px; white-space: normal; }
-  .menuUsuario { grid-area: usuario; margin-left: 0; min-width: 0; padding-top: 14px; }
-  .agendaCab { grid-area: agenda; padding-top: 14px; }
-  .sino:not(.agendaCab) { grid-area: sino; padding-top: 14px; }
-  /* uma linha só acima do usuário, da agenda e dos avisos */
+  .menuUsuario { grid-area: usuario; margin-left: 0; min-width: 0; }
+  .agendaCab { grid-area: agenda; padding-top: 12px; }
+  .sino:not(.agendaCab) { grid-area: sino; }
+  /* uma linha acima da agenda, dos avisos e do usuário */
   .headerIn::after { content: ''; grid-row: 6; grid-column: 1 / -1; align-self: start; height: 1px; background: var(--lateralLinha); pointer-events: none; }
+  .headerIn { row-gap: 2px; }
+  .headerIn > .logoAniversarioHeader { margin-bottom: 6px; }
+  .headerIn > .logo { margin-bottom: 22px; }
+  /* agenda e avisos: linha com ícone, texto e contador */
+  .header .sinoBtn {
+    width: 100%; height: 44px; border: 0; border-radius: var(--raio); background: transparent; color: var(--lateralTxt);
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px; font: inherit; font-size: 14px;
+  }
+  .header .sinoBtn:hover { background: rgba(255, 255, 255, 0.06); color: #FFFFFF; }
+  .header .rotuloLateral { display: inline; flex: 1; text-align: left; }
+  .header .sinoN { position: static; margin-left: auto; min-width: 0; height: auto; padding: 1px 7px; border: 0; border-radius: 4px; font-size: 12px; line-height: 1.5; }
+  .header .agendaN { background: #2D5F8A; }
+  .header .soLateral { display: inline; }
+  /* usuário: avatar, nome e perfil */
+  .header .btnMenu { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border: 0; border-radius: var(--raio); background: transparent; color: #FFFFFF; text-align: left; }
+  .header .btnMenu:hover { background: rgba(255, 255, 255, 0.06); }
+  .header .btnMenuTxt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; flex: 1; }
+  .header .btnMenuNome { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .header .btnMenuPerfil { font-size: 12px; color: var(--lateralSuave); }
+  .header .btnMenu .seta { color: var(--lateralSuave); }
+  /* o perfil já aparece no rodapé: a sigla quadrada sai da barra */
+  .header .marca { display: none; }
+  .header .logo { padding: 0 8px; }
+  .header .logoTxt { font-size: 13px; display: block; }
+  /* menu com ícones */
+  .nav a { gap: 12px; }
+  .navIco { flex-shrink: 0; opacity: .9; }
   /* caixas que abrem a partir da barra: ao lado dela, de baixo para cima */
   .header .sinoCaixa, .header .menuCaixa {
     position: fixed; left: 248px; right: auto; top: auto; bottom: 16px; transform: none;
@@ -110,15 +144,14 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 }
 
 /* ---------- celular: barra no topo (como antes), nas cores novas ---------- */
-@media (max-width: 760px) {
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header { border-bottom: 0; }
 }
 
 /* textos que só existem na barra lateral do computador */
 .rotuloLateral, .soLateral, .btnMenuTxt { display: none; }
 .navIco { display: inline-block; vertical-align: -3px; margin-right: 8px; }
-@media (min-width: 761px) { .nav a .navIco { margin-right: 0; } }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) { .nav a .navIco { margin-right: 0; } }
 
 /* ---------- portfólio no formato do protótipo ---------- */
 .portfolioTopo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -226,9 +259,9 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .ptabela tr.ptLinha { cursor: pointer; }
 .ptabela tr.ptLinha > td { transition: background-color .15s ease; }
 .ptabela tr.ptLinha:hover > td,
-.ptabela tr.ptLinha:focus-within > td { background: #F6E8EA; }
+.ptabela tr.ptLinha:has(:focus-visible) > td { background: #F6E8EA; }
 :root[data-theme="dark"] .ptabela tr.ptLinha:hover > td,
-:root[data-theme="dark"] .ptabela tr.ptLinha:focus-within > td { background: #35272D; }
+:root[data-theme="dark"] .ptabela tr.ptLinha:has(:focus-visible) > td { background: #35272D; }
 @media (prefers-reduced-motion: reduce) {
   .ptabela tr.ptLinha > td { transition: none; }
 }
@@ -246,7 +279,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
     radial-gradient(ellipse 120% 35% at 0% 0%, rgba(90, 29, 34, .22), transparent 65%),
     linear-gradient(160deg, #111216 0%, #08090c 62%, #191013 100%);
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .header {
     background-image:
       radial-gradient(ellipse 65% 140% at 90% 100%, rgba(126, 24, 28, .27), transparent 72%),
@@ -304,7 +337,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 /* Patrocinadores: o portfólio conserva a tabela no desktop e usa cartões legíveis
    no celular. Nenhuma regra abaixo afeta a tabela ou o resumo do PMO. */
 .ptabelaPatrocinador .ptMetaMobile { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
   .main.portfolioPatrocinador {
     padding: 16px 14px calc(36px + env(safe-area-inset-bottom, 0px));
     gap: 16px;
@@ -436,7 +469,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .ptabelaPatrocinador .ptProgressoTrilha { min-width: 0; flex-basis: auto; height: 12px; }
   .ptabelaPatrocinador .ptProgressoValor { font-size: 16px; }
   .ptabelaPatrocinador tr.ptLinha:hover,
-  .ptabelaPatrocinador tr.ptLinha:focus-within { border-color: var(--vinhoBorda); }
+  .ptabelaPatrocinador tr.ptLinha:has(:focus-visible) { border-color: var(--vinhoBorda); }
 }
 
 /* ---------- cronogramas (Gantt) em todo o site: retos, como a página Cronogramas do PMO ---------- */
@@ -455,3 +488,305 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .legenda i.pt, .ceLegFeito, .ceLegFazer, .ceLegAtrasada, .ceLegSystech, .ceLegOutros { border-radius: 2px; }
 .ceLegMarco { border-radius: 1px; }
 .ceQuemBarra { border-radius: 2px; overflow: hidden; }
+
+/* =====================================================================
+ * Celular (em pé, ou deitado com tela baixa e toque)
+ * ===================================================================== */
+/* deitado: respeita o recorte da câmera nas laterais */
+@media (max-height: 560px) and (pointer: coarse) {
+  #root { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+}
+
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  /* ---- ciclo de vida: uma fase por linha, com o gate entre elas ---- */
+  .ciclo { padding: 16px; }
+  .trilhaF { flex-direction: column; align-items: stretch; gap: 0; padding-top: 0; }
+  .fcol, .fcol.bloco { flex: none; width: 100%; flex-direction: column; align-items: stretch; position: static; }
+  .fbtn { width: 100%; min-height: 0; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; row-gap: 2px; }
+  .fbtn .n { grid-column: 1; grid-row: 1; font-size: 15px; }
+  .fbtn .e { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; }
+  .fbtn .fprog { grid-column: 1 / -1; }
+  .gcol { width: 100%; padding: 6px 0; justify-content: center; }
+  .los.g { width: 26px; height: 26px; }
+  .los.g span { font-size: 11px; }
+  .rotBloco { position: static; padding: 2px 2px 6px; white-space: normal; }
+  .blocoFases { flex-direction: column; gap: 6px; }
+  .gateBox { flex-wrap: wrap; }
+
+  /* ---- cronograma (Gantt): nome em cima e a barra embaixo, na largura toda ---- */
+  .gwrap { overflow-x: visible; }
+  .gantt { min-width: 0; }
+  .grow { grid-template-columns: minmax(0, 1fr); }
+  .gcel { padding: 9px 12px 0; flex-wrap: wrap; row-gap: 4px; }
+  .gnome { flex: 1 1 60%; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; }
+  .gtl { min-height: 26px; margin: 4px 12px 9px; border-left: 0; }
+  .gbar { top: 6px; height: 10px; }
+  .gbase { top: 19px; }
+  .gmarco { top: 4px; width: 12px; height: 12px; }
+  .ghead .gcel { display: none; }
+  .ghead .gtl { min-height: 30px; margin: 0 12px; }
+  .ghead .gsemL:nth-child(even) { visibility: hidden; }
+  .gfase .gtl { display: none; }
+  .gfase .gcel { padding-bottom: 9px; }
+
+  /* ---- página Cronogramas do PMO: projeto/atividade em cima, faixa embaixo ---- */
+  .ceGrade { min-width: 0; }
+  .ceLinha { grid-template-columns: minmax(0, 1fr); }
+  .ceCab > span:first-child, .ceCab > .ceCelSituacao { display: none; }
+  .ceSemanas { margin: 0 14px; }
+  .ceSemanas span { padding: 8px 2px; font-size: 11px; border-left-color: transparent; }
+  .ceSemanas span:nth-child(even) { color: transparent; }
+  .ceCelProjeto { padding: 12px 14px 2px; }
+  .ceProjeto .ceTrilho { height: 68px; margin: 0 14px; }
+  .ceCelSituacao { text-align: left; flex-direction: row; flex-wrap: wrap; gap: 2px 12px; padding: 0 14px 12px; }
+  .ceAtvNome { padding: 10px 14px 2px !important; }
+  .ceAtv.sub .ceAtvNome { padding-left: 28px !important; }
+  .ceTrilhoAtv { height: 26px; margin: 0 14px; }
+  .ceBarraAtv { top: 8px; }
+  .ceMarcoAtv { top: 7px; }
+  .ceAtvSit { padding: 0 14px 10px !important; }
+  .ceAvisoAtraso { padding-left: 14px; padding-right: 14px; }
+}
+
+/* ciclo de vida no celular também nas páginas de projeto do PMO e dos patrocinadores
+   (substitui a trilha horizontal com rolagem, que escondia as fases à direita) */
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .projetoPatrocinador .ciclo .trilhaF,
+  .projetoPmo .ciclo .trilhaF { flex-direction: column; overflow-x: visible; padding-top: 0; padding-bottom: 0; }
+  .projetoPatrocinador .ciclo .fcol, .projetoPmo .ciclo .fcol,
+  .projetoPatrocinador .ciclo .fcol.bloco, .projetoPmo .ciclo .fcol.bloco { flex: none; width: 100%; }
+  .projetoPatrocinador .ciclo .fcol:not(.bloco) .fbtn, .projetoPmo .ciclo .fcol:not(.bloco) .fbtn,
+  .projetoPatrocinador .ciclo .blocoFases .fbtn, .projetoPmo .ciclo .blocoFases .fbtn { width: 100%; }
+  .projetoPatrocinador .ciclo .trilhaF .fbtn,
+  .projetoPmo .ciclo .trilhaF .fbtn { height: auto; min-height: 0; padding: 9px 12px; }
+  .projetoPatrocinador .ciclo .blocoFases,
+  .projetoPmo .ciclo .blocoFases { flex-direction: column; }
+  .projetoPatrocinador .ciclo .rotBloco,
+  .projetoPmo .ciclo .rotBloco { position: static; padding: 2px 2px 6px; }
+  .projetoPatrocinador .ciclo .gcol,
+  .projetoPmo .ciclo .gcol { width: 100%; }
+  /* no bloco em paralelo, cada fase com a altura do próprio conteúdo (em coluna, "flex: 1 1 0" as espremia) */
+  .blocoFases .fbtn,
+  .projetoPatrocinador .ciclo .blocoFases .fbtn, .projetoPmo .ciclo .blocoFases .fbtn { flex: none; }
+  .fcol.bloco .blocoIn { width: 100%; }
+  /* o último rótulo do eixo de datas não passa da borda */
+  .ghead .gtl { overflow: hidden; }
+}
+
+/* ---------- filtros: abas no computador; no celular, botão "Filtrar" que abre a janela de opções ---------- */
+.chipsBotao { display: none; }
+.chipsJanela {
+  position: fixed; z-index: 41; left: 0; right: 0; bottom: 0;
+  max-height: min(75vh, 75dvh); overflow-y: auto; box-sizing: border-box;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--superficie); border-top: 1px solid var(--borda); border-radius: 10px 10px 0 0;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+}
+.chipsJanelaTopo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chipsJanelaTopo .h3 { margin: 0; }
+.chipsJanelaOpcoes { display: flex; flex-direction: column; }
+.chipsOpcao {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px; padding: 0 6px;
+  border: 0; border-bottom: 1px solid var(--borda2); background: transparent; color: var(--texto);
+  font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.chipsOpcao:last-child { border-bottom: 0; }
+.chipsOpcao[aria-pressed="true"] { color: var(--vinho); font-weight: 700; }
+:root[data-theme="dark"] .chipsOpcao[aria-pressed="true"] { color: #E58A93; }
+.chipsOpcao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .chips { display: none; }
+  .chipsBotao {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 14px; box-sizing: border-box;
+    border: 1px solid var(--campo); border-radius: 6px; background: var(--superficie); color: var(--texto);
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .chipsBotaoTexto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chipsBotao.comFiltro { border-color: var(--vinho); color: var(--vinho); }
+  :root[data-theme="dark"] .chipsBotao.comFiltro { color: #E58A93; }
+  .portfolioBarra .chipsBotao { margin-bottom: 8px; }
+}
+
+/* ---------- abas do projeto (Ciclo de vida, Dashboard, Riscos…): faixa com setas quando não cabe ---------- */
+.abasCaixa { display: flex; align-items: center; gap: 8px 12px; border-bottom: 1px solid var(--borda); padding-right: 16px; }
+.abasTrilho { position: relative; flex: 1 1 auto; min-width: 0; }
+.abasCaixa .abas { border-bottom: 0; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 40px; overscroll-behavior-x: contain; }
+.abasCaixa .abas::-webkit-scrollbar { display: none; }
+.abasCaixa .aba { scroll-snap-align: center; }
+.aba .cnt { background: transparent; border-radius: 0; padding: 0; margin-left: 6px; font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--suave); }
+.aba.on .cnt { color: var(--texto); }
+.abasSeta {
+  position: absolute; top: 0; bottom: 0; z-index: 2; width: 44px; padding: 0;
+  display: none; align-items: center; border: 0; color: var(--texto); cursor: pointer;
+}
+.abasSeta.esquerda { left: 0; justify-content: flex-start; padding-left: 8px; background: linear-gradient(to right, var(--superficie) 55%, transparent); }
+.abasSeta.direita { right: 0; justify-content: flex-end; padding-right: 8px; background: linear-gradient(to left, var(--superficie) 55%, transparent); }
+.maisEsquerda .abasSeta.esquerda, .maisDireita .abasSeta.direita { display: flex; }
+.abasSeta:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.abasCaixa > .abasDireita { margin-left: 0; padding-left: 0; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .abasCaixa { flex-wrap: wrap; padding-right: 0; }
+  .abasCaixa .abas { padding: 0 8px; }
+  .abasCaixa .aba { padding: 13px 10px 11px; }
+  /* "Exportar cronograma" numa linha própria, fora da faixa que rola */
+  .abasCaixa > .abasDireita { width: 100%; padding: 10px 16px; border-top: 1px solid var(--borda2); }
+}
+
+/* ---------- barra lateral: botão para abrir e fechar (fechada fica só com os ícones) ---------- */
+.recolherLateral { display: none; }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
+  .recolherLateral {
+    position: absolute; top: 16px; right: 10px; z-index: 3;
+    display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: var(--raio); background: transparent; color: var(--lateralSuave); cursor: pointer;
+  }
+  .recolherLateral:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
+  .recolherLateral:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+  /* só a barra anima a largura; o conteúdo interno já tem a largura final (240 px aberta, 72 px fechada),
+     então nada quebra linha nem muda de altura no meio da animação: a barra só revela o que já está montado.
+     O recuo da página muda de uma vez (animá-lo recalculava a página inteira a cada quadro). */
+  .header { transition: width .2s ease; overflow-x: hidden; }
+  .headerIn { width: 240px; min-width: 240px; }
+  html.lateralRecolhida .headerIn { width: 72px; min-width: 72px; }
+  html.lateralRecolhida #root:has(> .header) { padding-left: 72px; }
+  html.lateralRecolhida .header { width: 72px; overflow-x: hidden; }
+  html.lateralRecolhida .headerIn { padding: 60px 10px 14px; }
+  html.lateralRecolhida .recolherLateral { right: auto; left: 50%; transform: translateX(-50%); }
+  html.lateralRecolhida .logoAniversarioHeader, html.lateralRecolhida .header .logoTxt, html.lateralRecolhida .dataSimulada, html.lateralRecolhida .nav .navTxt,
+  html.lateralRecolhida .header .rotuloLateral, html.lateralRecolhida .header .soLateral, html.lateralRecolhida .header .btnMenuTxt, html.lateralRecolhida .header .btnMenu .seta { display: none; }
+  /* a sigla do perfil faz o papel do logotipo */
+  html.lateralRecolhida .header .marca { display: grid; place-items: center; }
+  html.lateralRecolhida .header .logo { justify-content: center; padding: 0; }
+  html.lateralRecolhida .nav a { justify-content: center; gap: 0; padding: 0; }
+  html.lateralRecolhida .header .sinoBtn { justify-content: center; gap: 0; padding: 0; position: relative; }
+  html.lateralRecolhida .header .sinoN { position: absolute; top: 3px; right: 4px; padding: 0 5px; font-size: 11px; }
+  html.lateralRecolhida .header .btnMenu { justify-content: center; padding: 0; }
+  html.lateralRecolhida .header .sinoCaixa, html.lateralRecolhida .header .menuCaixa { left: 80px; }
+}
+@media (prefers-reduced-motion: reduce) { .header { transition: none; } }
+
+/* portfólio do patrocinador no celular: só o botão de filtro (a fileira de abas com rolagem duplicava o botão) */
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .portfolioPatrocinador .portfolioBarra .chips { display: none; }
+}
+
+/* ---------- acompanhamento das atualizações: por dia, com o que mudou à vista ---------- */
+/* textos longos (inclusive palavras sem espaço) quebram dentro do painel, sem vazar da tela */
+.formAtual, .acomp, .visao, .visaoLinha > div { min-width: 0; overflow-wrap: anywhere; }
+.acompLinha { gap: 14px; }
+.acompDia { margin-left: -14px; padding: 0 0 0 14px; font-size: 12px; font-weight: 700; color: var(--medio); letter-spacing: 0.02em; background: var(--superficie); position: relative; }
+.acompDia + .acompItem { margin-top: -6px; }
+.acompTopo b { font-size: 14px; }
+.acompDestaques { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.acompDestaque { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 8px; border: 1px solid var(--borda); border-radius: 4px; background: var(--cinza); font-size: 12.5px; color: var(--medio); }
+.acompDestaque .rot { color: var(--suave); }
+.acompDestaque b { color: var(--texto); }
+.acompTextos { margin: 8px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.acompTextos dt { font-size: 12px; color: var(--suave); }
+.acompTextos dd { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acompItem > .linkBtn { margin-top: 4px; }
+.acompTab { table-layout: fixed; }
+.acompTab th:first-child, .acompTab td:first-child { width: 28%; }
+.acompTab td { overflow-wrap: anywhere; white-space: pre-wrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* ---------- Atualizar status: tarefas que abrem as subatividades ---------- */
+.atvTarefa { display: flex; flex-direction: column; gap: 6px; }
+.atvTarefaBtn { width: 100%; }
+.atvTarefaLinha { display: flex; align-items: center; gap: 10px; }
+.atvTarefaTexto { flex: 1 1 auto; min-width: 0; }
+.atvTarefaSeta { flex-shrink: 0; color: var(--suave); font-size: 13px; }
+.atvSubs { display: flex; flex-direction: column; gap: 6px; margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--borda); }
+.atvTarefa.aberta > .atvTarefaBtn:not(.on) { border-color: var(--campo); }
+.atvSubCard .atvNome { font-size: 13.5px; }
+
+/* ---------- consulta da tarefa (kanban do patrocinador e do PMO): formato do Atualizar status, só leitura ---------- */
+.drawer.consultaTarefa { width: min(1100px, 100%); }
+.consultaCorpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.consultaLista { overflow-y: auto; padding: 16px; border-right: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; background: var(--cinza); }
+.consultaRotulo { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--medio); }
+.consultaRotulo:first-child { margin-top: 0; }
+.consultaItem { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); color: var(--texto); font: inherit; }
+.consultaItem.sub { margin-left: 10px; width: calc(100% - 10px); }
+.consultaItem.on { border-color: var(--vinho); box-shadow: inset 0 0 0 1px var(--vinho); }
+.consultaItem:focus-visible { outline: 2px solid var(--vinho); outline-offset: 1px; }
+.consultaNome { display: flex; gap: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.consultaCod { flex-shrink: 0; color: var(--medio); }
+.consultaNota { font-size: 12px; color: var(--suave); }
+.consultaNota .alerta { color: #B42318; font-weight: 700; }
+:root[data-theme="dark"] .consultaNota .alerta { color: #F08C80; }
+.consultaPainel { overflow-y: auto; padding: 20px 24px; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .consultaCorpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .consultaLista { max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--borda); }
+  .consultaPainel { padding: 16px; }
+}
+
+/* ---------- Atualizar status: lista por tarefa mais limpa (cartões brancos, borda fina, escolhido só com contorno) ---------- */
+.atvTarefa .atvCard, .atvTarefa .atvCard.prazo-ok, .atvTarefa .atvCard.prazo-perto, .atvTarefa .atvCard.prazo-atrasada {
+  padding: 11px 12px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); box-shadow: none;
+}
+.atvTarefa .atvCard:hover { border-color: var(--campo); background: var(--superficie); }
+.atvTarefa .atvCard.on, .atvTarefa .atvCard.on.prazo-ok, .atvTarefa .atvCard.on.prazo-perto, .atvTarefa .atvCard.on.prazo-atrasada {
+  border-color: var(--vinho); box-shadow: inset 0 0 0 1px var(--vinho); background: var(--superficie);
+}
+.atvTarefa.aberta > .atvTarefaBtn:not(.on) { border-color: var(--campo); }
+.atvTarefa .atvSt { font-size: 11.5px; font-weight: 600; }
+.atvTarefa .atvNome { font-size: 14px; line-height: 1.35; }
+.atvTarefa .atvNota { font-size: 12.5px; }
+.atvTarefaSeta { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--medio); font-size: 11px; }
+.atvTarefa.aberta .atvTarefaSeta { background: var(--cinza); }
+.atvSubs { margin-left: 14px; padding-left: 12px; gap: 6px; border-left: 1px solid var(--borda); }
+.atvSubs .atvCard { padding: 10px 12px; }
+.atvSubs .atvNome { font-size: 13.5px; font-weight: 600; }
+.atvNota .prazoAtrasado { color: #B42318; font-weight: 700; }
+.atvNota .prazoPerto { color: #8A5A00; font-weight: 700; }
+:root[data-theme="dark"] .atvNota .prazoAtrasado { color: #F08C80; }
+:root[data-theme="dark"] .atvNota .prazoPerto { color: #E9B45E; }
+
+/* ---------- janelas: só a janela rola (a página de trás para, sem a segunda barra de rolagem) ---------- */
+html { scrollbar-gutter: stable; }
+html:has(.fundoDr), body:has(.fundoDr) { overflow: hidden; }
+/* consulta: botão para ocultar a lista e ver o painel mais largo */
+.consultaAcoes { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.consultaAlternar { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--borda); border-radius: var(--raio);
+  background: var(--superficie); color: var(--medio); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.consultaAlternar:hover { border-color: var(--campo); color: var(--texto); }
+.consultaAlternar:focus-visible { outline: 2px solid var(--vinho); outline-offset: 1px; }
+.consultaCorpo.semLista { grid-template-columns: minmax(0, 1fr); }
+.consultaCorpo.semLista .consultaLista { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .consultaAlternar span { display: none; }
+  .consultaCorpo.semLista { grid-template-rows: minmax(0, 1fr); }
+}
+
+/* ---------- aba do técnico: atividades que abrem as tarefas ---------- */
+.tecAtividades { display: flex; flex-direction: column; gap: 8px; }
+.tecAtv { border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); overflow: hidden; }
+.tecAtv.aberta { border-color: var(--campo); }
+.tecAtvBotao { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: transparent;
+  color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.tecAtvBotao:hover { background: var(--cinza); }
+.tecAtvBotao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.tecAtvSeta { flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--medio); font-size: 11px; }
+.tecAtv.aberta .tecAtvSeta { background: var(--cinza); }
+.tecAtvTexto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tecAtvNome { display: flex; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tecAtvCod { flex-shrink: 0; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--vinho); padding-top: 2px; }
+.tecAtvMeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--suave); }
+.tecAtvProgresso { flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tecAtvBarra { width: 120px; height: 6px; border-radius: 2px; background: var(--borda2); overflow: hidden; }
+.tecAtvBarra > span { display: block; height: 100%; background: var(--texto); }
+.tecAtv.feita .tecAtvBarra > span { background: #1F6B45; }
+.tecAtv.feita .tecAtvNome { color: var(--medio); }
+.tecAtvTarefas { border: 0; border-top: 1px solid var(--borda); border-radius: 0; margin-left: 0; }
+.tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 48px; }
+/* dentro do projeto, o código do projeto em cada tarefa é redundante */
+.tecAtvTarefas .tecProj { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .tecAtvBotao { flex-wrap: wrap; }
+  .tecAtvProgresso { width: 100%; padding-left: 34px; }
+  .tecAtvBarra { flex: 1 1 auto; width: auto; }
+  .tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 20px; }
+}
