@@ -12,7 +12,7 @@ const comDia = (s?: string) => { const d = s ? dia(s) : null; return d ? `${dma(
 export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamento = false }: { projeto: Projeto; a: Atividade; filhos: Atividade[]; lista?: Atividade[]; mostrarLancamento?: boolean }) {
   const preReqs = (a.predecessoras || []).map(c => lista.find(x => x.codigo === c)).filter((x): x is Atividade => !!x);
   const pai = a.pai ? lista.find(x => x.codigo === a.pai) : undefined;
-  const bloqueioFase = bloqueioFaseAtividade(projeto, a.fase) || (pai ? bloqueioFaseAtividade(projeto, pai.fase) : '');
+  const bloqueioFase = bloqueioFaseAtividade(projeto, a.fase, lista) || (pai ? bloqueioFaseAtividade(projeto, pai.fase, lista) : '');
   const faltam = preReqs.filter(x => x.status !== 'Concluído');
   const resp = a.responsavel ? projeto.equipe.find(m => m.email.toLowerCase() === a.responsavel!.toLowerCase())?.nome || a.responsavel : '';
   // subatividade sem responsável próprio: é do técnico responsável pela atividade principal

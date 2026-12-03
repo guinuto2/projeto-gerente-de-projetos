@@ -13,17 +13,24 @@ const aberta = (a: Atividade) => a.status !== 'Concluído' && a.status !== 'Canc
 /** campos que caracterizam uma atualização de status */
 export const CAMPOS_STATUS = ['status', 'percentual', 'dataReal', 'horasRealizadas', 'impedimento', 'causaAtraso'] as const;
 
-/** Fase liberada pelo ciclo oficial; monitoramento e encerramento são paralelos após G3. */
-export function bloqueioFaseAtividade(p: Projeto, fase: Fase): string {
-  const posicao = (f: Fase) => FASES.indexOf(f === 'Encerramento' ? 'Monitoramento' : f);
-  const alvo = posicao(fase);
+/** Monitoramento e encerramento pertencem ao mesmo bloco após G3. */
+export const ordemFaseLiberacao = (f: Fase) => FASES.indexOf(f === 'Encerramento' ? 'Monitoramento' : f);
+
+/** Exige Gates aprovados e atividades das fases anteriores encerradas. */
+export function bloqueioFaseAtividade(p: Projeto, fase: Fase, lista: Atividade[] = []): string {
+  const alvo = ordemFaseLiberacao(fase);
   if (alvo <= 0 || p.situacaoCadastro === 'Encerrado') return '';
   const gates = [...p.fases, ...gatesFaltantes(p)];
   const necessarios = ['G1', 'G2', 'G3'].slice(0, alvo);
   const pendentes = necessarios.filter(g => !gates.some(x => x.gate === g && x.situacao === 'Aprovado') || gates.some(x => x.gate === g && x.situacao !== 'Aprovado'));
-  if (pendentes.length || posicao(p.fase) < alvo) {
+  if (pendentes.length || ordemFaseLiberacao(p.fase) < alvo) {
     const gate = necessarios[necessarios.length - 1];
     return `A fase ${fase} só é liberada após a aprovação do ${gate}${pendentes.length > 1 ? ` (gates pendentes: ${pendentes.join(', ')})` : ''}. Fase atual: ${p.fase}.`;
+  }
+  const abertasAnteriores = lista.filter(a => ordemFaseLiberacao(a.fase) < alvo && aberta(a));
+  if (abertasAnteriores.length) {
+    const fases = FASES.filter(f => abertasAnteriores.some(a => a.fase === f));
+    return `A fase ${fase} depende da conclusão das fases anteriores: ${fases.join(', ')} (${abertasAnteriores.length} atividade(s)/subatividade(s) em aberto).`;
   }
   return '';
 }
@@ -31,7 +38,7 @@ export function bloqueioFaseAtividade(p: Projeto, fase: Fase): string {
 /** Permite planejar e corrigir dados; impede iniciar, concluir ou registrar progresso numa fase futura. */
 export function conferirLiberacaoAtividade(p: Projeto, antes: Atividade | undefined, depois: Atividade, lista: Atividade[] = []): string[] {
   const pai = depois.pai ? lista.find(a => a.codigo === depois.pai) : undefined;
-  const bloqueio = bloqueioFaseAtividade(p, depois.fase) || (pai ? bloqueioFaseAtividade(p, pai.fase) : '');
+  const bloqueio = bloqueioFaseAtividade(p, depois.fase, lista) || (pai ? bloqueioFaseAtividade(p, pai.fase, lista) : '');
   if (!bloqueio) return [];
   const mudouFase = !antes || antes.fase !== depois.fase || antes.pai !== depois.pai;
   const iniciou = iniciaria(depois.status, depois.percentual);

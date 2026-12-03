@@ -44,7 +44,7 @@ export function AcompanhamentoAtividade({ projeto: p, a, compacto = false }: { p
   const itens = (lista || []).slice(0, compacto ? 5 : undefined);
   return (
     <div className="acomp">
-      <div className="h3" style={{ fontSize: 14 }}>Acompanhamento {lista && lista.length > 0 && <span className="cnt">{lista.length}</span>}</div>
+      <div className="h3" style={{ fontSize: 14 }}>Acompanhamento</div>
       {erro && <p className="sub">{erro}</p>}
       {!erro && lista === null && <p className="sub">Buscando as atualizações…</p>}
       {lista && !lista.length && <p className="sub">Nenhuma atualização registrada ainda.</p>}

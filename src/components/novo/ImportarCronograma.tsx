@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { MembroEquipe } from '../../types/models';
-import { lerCronogramaJson, LIMITE_JSON_CRONOGRAMA, type CronogramaImportado } from '../../lib/importarCronograma';
+import { avisoFaseInicial, lerCronogramaJson, LIMITE_JSON_CRONOGRAMA, type CronogramaImportado } from '../../lib/importarCronograma';
 import { Confirmacao } from '../ui/Confirmacao';
 import { Mensagem } from '../ui/Mensagem';
 
@@ -98,7 +98,7 @@ export function ImportarCronograma({ inicio, equipe, aviso, aoAplicar }: Props) 
 
         {previa && <div className="importCronoPrevia">
           <Mensagem tipo="ok"><b>{previa.nome}</b> · {previa.atividades.length} atividade(s) e {previa.tarefas.length} subatividade(s).</Mensagem>
-          <p className="dica importCronoAviso">{aviso} Os Gates não são aprovados automaticamente.</p>
+          <p className="dica importCronoAviso">{aviso}</p>
 
           <div className="importCronoResumo">
             <div className="importCronoKpi"><b>{previa.atividades.length}</b><span>atividades</span></div>
@@ -108,7 +108,8 @@ export function ImportarCronograma({ inicio, equipe, aviso, aoAplicar }: Props) 
             <div className="importCronoKpi"><b>{planejadas}</b><span>planejadas</span></div>
           </div>
 
-          {todas.some(a => a.status === 'Concluído' || a.status === 'Em andamento') && <Mensagem tipo="info">Ao aplicar, o PMO confirma o histórico de execução importado. Os Gates continuam sem aprovação automática e as horas realizadas não serão registradas.</Mensagem>}
+          <Mensagem tipo="info"><b>Fase inicial do projeto</b><div>{avisoFaseInicial(todas)}</div></Mensagem>
+          {todas.some(a => a.status === 'Concluído' || a.status === 'Em andamento') && <p className="dica">Ao aplicar, o PMO confirma o histórico importado. Horas realizadas não serão registradas.</p>}
           {todas.some(a => !a.inicio || !a.termino) && <Mensagem tipo="info">Existem datas a definir. Complete-as antes de criar ou ativar o projeto.</Mensagem>}
 
           <section className="importCronoBox importCronoTabelaBox">
