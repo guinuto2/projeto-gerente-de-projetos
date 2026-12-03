@@ -24,22 +24,37 @@ export function Cabecalho() {
   // o título da aba do navegador acompanha o perfil
   useEffect(() => { document.title = `${sigla} · Central Systech`; }, [sigla]);
   const piloto = fonte.modo === 'piloto';
+  // barra lateral aberta ou fechada (só ícones); a escolha fica guardada neste navegador
+  const [recolhida, setRecolhida] = useState(() => { try { return localStorage.getItem('portal-pmo-lateral-recolhida') === '1'; } catch { return false; } });
+  useEffect(() => {
+    document.documentElement.classList.toggle('lateralRecolhida', recolhida);
+    try { localStorage.setItem('portal-pmo-lateral-recolhida', recolhida ? '1' : '0'); } catch { /* sem armazenamento */ }
+    return () => document.documentElement.classList.remove('lateralRecolhida');
+  }, [recolhida]);
   const classe = ({ isActive }: { isActive: boolean }) => (isActive ? 'ativo' : '');
 
   return (
     <header className="header">
       {(ocupado || sincronizando) && <div className="barraCarregando" role="progressbar" aria-label="Carregando" />}
+      {/* abre e fecha a barra lateral (só no computador; no celular continua a barra no topo) */}
+      <button type="button" className="recolherLateral" aria-pressed={recolhida}
+        aria-label={recolhida ? 'Abrir a barra lateral' : 'Fechar a barra lateral'} title={recolhida ? 'Abrir a barra lateral' : 'Fechar a barra lateral'}
+        onClick={() => setRecolhida(v => !v)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" />{recolhida ? <path d="m13 10 2 2-2 2" /> : <path d="m16 10-2 2 2 2" />}
+        </svg>
+      </button>
       <div className="headerIn">
         <NavLink className="logo" to="/"><div className="marca" title={`Perfil: ${papel}`}>{sigla}</div><div className="logoTxt">Central Systech</div></NavLink>
         <button type="button" className="menuBtn" aria-label={menuAberto ? 'Fechar o menu' : 'Abrir o menu'} aria-expanded={menuAberto} aria-controls="menu-portal"
           onClick={() => setMenuAberto(v => !v)}>{menuAberto ? '✕' : '☰'}</button>
         <nav id="menu-portal" className={`nav ${menuAberto ? 'aberto' : ''}`} aria-label="Portal">
-          <NavLink to="/" end className={classe}><IconeNav nome="portfolio" />Portfólio</NavLink>
-          {pode('criarProjeto') && <NavLink to="/novo" className={classe}><IconeNav nome="novo" />Novo projeto</NavLink>}
-          <NavLink to="/cronogramas" className={classe}><IconeNav nome="cronogramas" />Cronograma de execução</NavLink>
-          {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe}><IconeNav nome="atualizar" />Atualizar status</NavLink>}
-          {papel === 'Técnico' && <NavLink to="/wiki" className={classe}><IconeNav nome="wiki" />Wiki</NavLink>}
-          {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe}><IconeNav nome="financeiro" />Financeiro</NavLink>}
+          <NavLink to="/" end className={classe} title={recolhida ? 'Portfólio' : undefined}><IconeNav nome="portfolio" /><span className="navTxt">Portfólio</span></NavLink>
+          {pode('criarProjeto') && <NavLink to="/novo" className={classe} title={recolhida ? 'Novo projeto' : undefined}><IconeNav nome="novo" /><span className="navTxt">Novo projeto</span></NavLink>}
+          <NavLink to="/cronogramas" className={classe} title={recolhida ? 'Cronograma de execução' : undefined}><IconeNav nome="cronogramas" /><span className="navTxt">Cronograma de execução</span></NavLink>
+          {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe} title={recolhida ? 'Atualizar status' : undefined}><IconeNav nome="atualizar" /><span className="navTxt">Atualizar status</span></NavLink>}
+          {papel === 'Técnico' && <NavLink to="/wiki" className={classe} title={recolhida ? 'Wiki' : undefined}><IconeNav nome="wiki" /><span className="navTxt">Wiki</span></NavLink>}
+          {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe} title={recolhida ? 'Financeiro' : undefined}><IconeNav nome="financeiro" /><span className="navTxt">Financeiro</span></NavLink>}
         </nav>
         {config.dataSimulada && <span className="dataSimulada" title="config.js: dataSimulada">Data simulada · {config.dataSimulada.split('-').reverse().join('/')}</span>}
         {papel !== 'Cliente' && <AgendaCabecalho />}

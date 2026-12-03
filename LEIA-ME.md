@@ -1,5 +1,23 @@
 # Central Systech — v4.8 (React)
 
+**Responsável herdado, acompanhamento, Atualizar status por tarefa e consulta do kanban** — (1) A subatividade sem
+responsável próprio é do técnico responsável pela atividade principal (`src/lib/responsavel.ts`, aplicado na leitura dos
+dados em `PortalContext`, sem regravar nada); subatividade nova já vem com esse técnico; trocar o responsável da atividade
+passa também as subatividades que estavam com o anterior. Na tela: "Nome (da atividade principal)". (2) Acompanhamento
+agrupado por dia, "Atualização de status" (não só semanal), com situação, % e previsão em destaque e os textos novos de
+"O que foi feito" e "Próximo passo"; a tabela completa fica em "Ver todas as mudanças"; textos longos quebram dentro do
+painel (`src/lib/acompanhamento.ts`). (3) Atualizar status: a lista mostra as tarefas; clicar abre as subatividades;
+clicar numa subatividade mostra o painel (`src/lib/agruparTarefas.ts`); o técnico só consulta a tarefa principal.
+(4) Kanban do patrocinador e do PMO: o cartão abre a consulta da tarefa, no formato do Atualizar status e só leitura
+(`src/components/projeto/ConsultaTarefa.tsx`).
+
+**Parceiro, barra lateral e celular** — (1) No cadastro e na edição do projeto, o Parceiro é uma lista de escolha
+(Sem parceiro, ContechWare, TripleS; `src/lib/parceiro.ts`). Ao escolher, entra na equipe uma linha com a função Parceiro e
+a empresa preenchida (falta só o nome); trocar de parceiro troca a empresa da linha ainda vazia (pessoas já preenchidas
+ficam) e "Sem parceiro" tira a linha vazia. (2) Botão no topo da barra lateral para fechá-la (72 px, só os ícones, nome do
+item ao passar o mouse) e abri-la; a escolha fica guardada no navegador; no celular não aparece. (3) Portfólio do
+patrocinador no celular: só o botão de filtro (a fileira de abas duplicava o botão).
+
 **Visual "mesa de controle" (Proposta A)** — só aparência, nenhuma funcionalidade alterada:
 navegação na barra lateral escura com ícones, agenda, avisos e usuário (no celular continua a barra no topo com o menu),
 letra Public Sans com números alinhados, indicadores numa faixa única, filtros como abas sublinhadas e cantos discretos.

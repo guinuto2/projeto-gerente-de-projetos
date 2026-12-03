@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { ConsultaTarefa } from '../ConsultaTarefa';
 import type { Atividade, Projeto } from '../../../types/models';
 import { usePortal } from '../../../state/PortalContext';
 import { usePapel } from '../../../state/PapelContext';
 import { ehPatrocinador } from '../../../lib/patrocinadores';
 import {
-  agruparTarefasPatrocinador, alternarAtividadePrincipal, colunaDoAndamento, corLinhaTarefa, FILTROS_TAREFAS_PATROCINADOR,
+  agruparTarefasPatrocinador, alternarAtividadePrincipal, corLinhaTarefa, FILTROS_TAREFAS_PATROCINADOR,
   kanbanPorAndamento, prazoDoCartao, resumoKanbanPatrocinador, type ColunaAndamento,
   percentualTarefa, tarefaAtrasada, type AtividadeComSubatividades, type FiltroTarefasPatrocinador,
 } from '../../../lib/tarefasPatrocinador';
@@ -87,6 +88,8 @@ interface PropsKanbanPatrocinador {
   aoAlternarAtividade: (codigo: string) => void;
   subsExpandidas: Record<string, boolean>;
   aoAlternarSub: (codigo: string) => void;
+  /** abre a consulta da tarefa (tela no formato do Atualizar status, só leitura); sem ela, o cartão expande no lugar */
+  aoAbrirAtividade?: (codigo: string) => void;
 }
 
 /** Quantos cartões cada coluna mostra antes do "Mostrar mais" (as demais colunas mostram todos). */
@@ -99,14 +102,13 @@ const quemExecuta = (equipe: string) => {
   return /systech/i.test(e) ? e : `Executada por ${e}`;
 };
 
-function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta, aoAlternar, subsExpandidas, aoAlternarSub }: {
+function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta, aoAlternar, subsExpandidas, aoAlternarSub, aoAbrir }: {
   principal: Atividade; subatividades: Atividade[]; hoje: string; nomeResponsavel: (email?: string) => string;
   aberta: boolean; aoAlternar: () => void; subsExpandidas: Record<string, boolean>; aoAlternarSub: (codigo: string) => void;
+  aoAbrir?: () => void;
 }) {
   const idAtividade = `pat-kanban-${principal.codigo.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   const prazo = prazoDoCartao(principal, hoje);
-  const coluna = colunaDoAndamento(principal, hoje);
-  const comBarra = coluna === 'andamento' || coluna === 'atrasadas';
   const rodape = [
     principal.responsavel ? nomeResponsavel(principal.responsavel) : '',
     quemExecuta(principal.equipe),
@@ -115,17 +117,18 @@ function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta,
   ].filter(Boolean);
   return (
     <article className={`patTarefaItem patTarefaKanbanCartao patTarefaCor-${corLinhaTarefa(principal, hoje)}`}>
-      <button type="button" className="patTarefaKanbanBotao" aria-expanded={aberta} aria-controls={idAtividade} onClick={aoAlternar}>
+      <button type="button" className="patTarefaKanbanBotao" {...(aoAbrir ? { 'aria-haspopup': 'dialog' as const, onClick: aoAbrir } : { 'aria-expanded': aberta, 'aria-controls': idAtividade, onClick: aoAlternar })}>
         <span className="patTarefaKanbanNome">
           <span className="patTarefaSeta" aria-hidden="true">{aberta ? '▾' : '▸'}</span>
           <span className="patTarefaKanbanCod">{principal.codigo}</span>
           <span>{principal.nome}</span>
         </span>
         <span className="patTarefaKanbanPrazo">{principal.fase}, <span className={prazo.alerta ? 'alerta' : ''}>{prazo.texto}</span></span>
-        {comBarra && <BarraTarefa a={principal} hoje={hoje} />}
+        {/* a barra de percentual aparece em todos os cartões (a fazer em 0%, concluídas em 100%) */}
+        <BarraTarefa a={principal} hoje={hoje} />
         {rodape.length > 0 && <span className="patTarefaKanbanRodape">{rodape.join(' · ')}</span>}
       </button>
-      {aberta && <div id={idAtividade} className="patTarefaKanbanDetalhes">
+      {aberta && !aoAbrir && <div id={idAtividade} className="patTarefaKanbanDetalhes">
         <DetalhesTarefa a={principal} nomeResponsavel={nomeResponsavel} />
         <h4 className="patTarefaSubtitulo">Subatividades <span className="sub">({subatividades.length})</span></h4>
         {subatividades.length ? subatividades.map(sub => {
@@ -154,7 +157,7 @@ function CartaoKanban({ principal, subatividades, hoje, nomeResponsavel, aberta,
  * Concluídas em verde, em andamento em amarelo e demais atrasadas em vermelho; patrocinador apenas consulta.
  */
 export function QuadroKanbanTarefasPatrocinador({
-  tarefas, hoje, nomeResponsavel, atividadeExpandida, aoAlternarAtividade, subsExpandidas, aoAlternarSub,
+  tarefas, hoje, nomeResponsavel, atividadeExpandida, aoAlternarAtividade, subsExpandidas, aoAlternarSub, aoAbrirAtividade,
 }: PropsKanbanPatrocinador) {
   const [verTudo, setVerTudo] = useState<Partial<Record<ColunaAndamento, boolean>>>({});
   const { colunas, outras } = kanbanPorAndamento(tarefas, hoje);
@@ -163,6 +166,7 @@ export function QuadroKanbanTarefasPatrocinador({
   const cartao = ({ principal, subatividades }: AtividadeComSubatividades) => (
     <CartaoKanban key={principal.codigo} principal={principal} subatividades={subatividades} hoje={hoje} nomeResponsavel={nomeResponsavel}
       aberta={atividadeExpandida === principal.codigo} aoAlternar={() => aoAlternarAtividade(principal.codigo)}
+      aoAbrir={aoAbrirAtividade ? () => aoAbrirAtividade(principal.codigo) : undefined}
       subsExpandidas={subsExpandidas} aoAlternarSub={aoAlternarSub} />
   );
   return (
@@ -214,6 +218,8 @@ export function AbaTarefasPatrocinador({ projeto }: { projeto: Projeto }) {
   const [filtro, setFiltro] = useState<FiltroTarefasPatrocinador>('Todas');
   const [visualizacao, setVisualizacao] = useState<'lista' | 'kanban'>('kanban');
   const [atividadeExpandida, setAtividadeExpandida] = useState<string | null>(null);
+  /** tarefa aberta na consulta (cartão do kanban): tela no formato do Atualizar status, só leitura */
+  const [consulta, setConsulta] = useState<string | null>(null);
   const [subsExpandidas, setSubsExpandidas] = useState<Record<string, boolean>>({});
   // patrocinadores e PMO (somente consulta); técnico e cliente têm as próprias telas
   if (!ehPatrocinador(papel) && papel !== 'PMO') return null;
@@ -259,8 +265,10 @@ export function AbaTarefasPatrocinador({ projeto }: { projeto: Projeto }) {
             setAtividadeExpandida(atual => alternarAtividadePrincipal(atual, codigo));
             setSubsExpandidas({});
           }}
+          aoAbrirAtividade={setConsulta}
           subsExpandidas={subsExpandidas}
           aoAlternarSub={codigo => setSubsExpandidas(atuais => ({ ...atuais, [codigo]: !atuais[codigo] }))} />}
+      {consulta && <ConsultaTarefa projeto={projeto} codigo={consulta} aoFechar={() => setConsulta(null)} />}
       {!!tarefas.length && visualizacao === 'lista' && <section className="patTarefaTabela" aria-label="Lista de tarefas do projeto">
         <div className="patTarefaColunas" aria-hidden="true">
           <span>Atividade</span><span>Fase</span><span>Responsável</span><span>Término</span><span>Situação</span><span>Progresso</span>

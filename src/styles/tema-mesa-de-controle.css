@@ -33,7 +33,8 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- cantos, bordas e superfícies: discretos e iguais em tudo ---------- */
 .card, .kpi, .pcard, .modal, .drawer, .sinoCaixa, .menuCaixa, .tecGrupo { border-radius: var(--raio); box-shadow: none; }
-.btn { border-radius: var(--raio); }
+.btn, .passo { border-radius: var(--raio); }
+:root[data-theme="dark"] .passo.on b { color: inherit; }
 .selo, .sf { border-radius: 4px; padding: 3px 8px; }
 .tg { border-radius: 4px; }
 .h2 { font-weight: 700; letter-spacing: -0.01em; }
@@ -629,4 +630,163 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   .abasCaixa .aba { padding: 13px 10px 11px; }
   /* "Exportar cronograma" numa linha própria, fora da faixa que rola */
   .abasCaixa > .abasDireita { width: 100%; padding: 10px 16px; border-top: 1px solid var(--borda2); }
+}
+
+/* ---------- barra lateral: botão para abrir e fechar (fechada fica só com os ícones) ---------- */
+.recolherLateral { display: none; }
+@media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
+  .recolherLateral {
+    position: absolute; top: 16px; right: 10px; z-index: 3;
+    display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: var(--raio); background: transparent; color: var(--lateralSuave); cursor: pointer;
+  }
+  .recolherLateral:hover { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; }
+  .recolherLateral:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 1px; }
+  /* só a barra anima a largura; o conteúdo interno já tem a largura final (240 px aberta, 72 px fechada),
+     então nada quebra linha nem muda de altura no meio da animação: a barra só revela o que já está montado.
+     O recuo da página muda de uma vez (animá-lo recalculava a página inteira a cada quadro). */
+  .header { transition: width .2s ease; overflow-x: hidden; }
+  .headerIn { width: 240px; min-width: 240px; }
+  html.lateralRecolhida .headerIn { width: 72px; min-width: 72px; }
+  html.lateralRecolhida #root:has(> .header) { padding-left: 72px; }
+  html.lateralRecolhida .header { width: 72px; overflow-x: hidden; }
+  html.lateralRecolhida .headerIn { padding: 60px 10px 14px; }
+  html.lateralRecolhida .recolherLateral { right: auto; left: 50%; transform: translateX(-50%); }
+  html.lateralRecolhida .logoAniversarioHeader, html.lateralRecolhida .header .logoTxt, html.lateralRecolhida .dataSimulada, html.lateralRecolhida .nav .navTxt,
+  html.lateralRecolhida .header .rotuloLateral, html.lateralRecolhida .header .soLateral, html.lateralRecolhida .header .btnMenuTxt, html.lateralRecolhida .header .btnMenu .seta { display: none; }
+  /* a sigla do perfil faz o papel do logotipo */
+  html.lateralRecolhida .header .marca { display: grid; place-items: center; }
+  html.lateralRecolhida .header .logo { justify-content: center; padding: 0; }
+  html.lateralRecolhida .nav a { justify-content: center; gap: 0; padding: 0; }
+  html.lateralRecolhida .header .sinoBtn { justify-content: center; gap: 0; padding: 0; position: relative; }
+  html.lateralRecolhida .header .sinoN { position: absolute; top: 3px; right: 4px; padding: 0 5px; font-size: 11px; }
+  html.lateralRecolhida .header .btnMenu { justify-content: center; padding: 0; }
+  html.lateralRecolhida .header .sinoCaixa, html.lateralRecolhida .header .menuCaixa { left: 80px; }
+}
+@media (prefers-reduced-motion: reduce) { .header { transition: none; } }
+
+/* portfólio do patrocinador no celular: só o botão de filtro (a fileira de abas com rolagem duplicava o botão) */
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .portfolioPatrocinador .portfolioBarra .chips { display: none; }
+}
+
+/* ---------- acompanhamento das atualizações: por dia, com o que mudou à vista ---------- */
+/* textos longos (inclusive palavras sem espaço) quebram dentro do painel, sem vazar da tela */
+.formAtual, .acomp, .visao, .visaoLinha > div { min-width: 0; overflow-wrap: anywhere; }
+.acompLinha { gap: 14px; }
+.acompDia { margin-left: -14px; padding: 0 0 0 14px; font-size: 12px; font-weight: 700; color: var(--medio); letter-spacing: 0.02em; background: var(--superficie); position: relative; }
+.acompDia + .acompItem { margin-top: -6px; }
+.acompTopo b { font-size: 14px; }
+.acompDestaques { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.acompDestaque { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 8px; border: 1px solid var(--borda); border-radius: 4px; background: var(--cinza); font-size: 12.5px; color: var(--medio); }
+.acompDestaque .rot { color: var(--suave); }
+.acompDestaque b { color: var(--texto); }
+.acompTextos { margin: 8px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.acompTextos dt { font-size: 12px; color: var(--suave); }
+.acompTextos dd { margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acompItem > .linkBtn { margin-top: 4px; }
+.acompTab { table-layout: fixed; }
+.acompTab th:first-child, .acompTab td:first-child { width: 28%; }
+.acompTab td { overflow-wrap: anywhere; white-space: pre-wrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* ---------- Atualizar status: tarefas que abrem as subatividades ---------- */
+.atvTarefa { display: flex; flex-direction: column; gap: 6px; }
+.atvTarefaBtn { width: 100%; }
+.atvTarefaLinha { display: flex; align-items: center; gap: 10px; }
+.atvTarefaTexto { flex: 1 1 auto; min-width: 0; }
+.atvTarefaSeta { flex-shrink: 0; color: var(--suave); font-size: 13px; }
+.atvSubs { display: flex; flex-direction: column; gap: 6px; margin-left: 12px; padding-left: 10px; border-left: 2px solid var(--borda); }
+.atvTarefa.aberta > .atvTarefaBtn:not(.on) { border-color: var(--campo); }
+.atvSubCard .atvNome { font-size: 13.5px; }
+
+/* ---------- consulta da tarefa (kanban do patrocinador e do PMO): formato do Atualizar status, só leitura ---------- */
+.drawer.consultaTarefa { width: min(1100px, 100%); }
+.consultaCorpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.consultaLista { overflow-y: auto; padding: 16px; border-right: 1px solid var(--borda); display: flex; flex-direction: column; gap: 6px; background: var(--cinza); }
+.consultaRotulo { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--medio); }
+.consultaRotulo:first-child { margin-top: 0; }
+.consultaItem { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); color: var(--texto); font: inherit; }
+.consultaItem.sub { margin-left: 10px; width: calc(100% - 10px); }
+.consultaItem.on { border-color: var(--vinho); box-shadow: inset 0 0 0 1px var(--vinho); }
+.consultaItem:focus-visible { outline: 2px solid var(--vinho); outline-offset: 1px; }
+.consultaNome { display: flex; gap: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.consultaCod { flex-shrink: 0; color: var(--medio); }
+.consultaNota { font-size: 12px; color: var(--suave); }
+.consultaNota .alerta { color: #B42318; font-weight: 700; }
+:root[data-theme="dark"] .consultaNota .alerta { color: #F08C80; }
+.consultaPainel { overflow-y: auto; padding: 20px 24px; border: 0; border-radius: 0; box-shadow: none; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .consultaCorpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .consultaLista { max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--borda); }
+  .consultaPainel { padding: 16px; }
+}
+
+/* ---------- Atualizar status: lista por tarefa mais limpa (cartões brancos, borda fina, escolhido só com contorno) ---------- */
+.atvTarefa .atvCard, .atvTarefa .atvCard.prazo-ok, .atvTarefa .atvCard.prazo-perto, .atvTarefa .atvCard.prazo-atrasada {
+  padding: 11px 12px; border: 1px solid var(--borda); border-radius: 6px; background: var(--superficie); box-shadow: none;
+}
+.atvTarefa .atvCard:hover { border-color: var(--campo); background: var(--superficie); }
+.atvTarefa .atvCard.on, .atvTarefa .atvCard.on.prazo-ok, .atvTarefa .atvCard.on.prazo-perto, .atvTarefa .atvCard.on.prazo-atrasada {
+  border-color: var(--vinho); box-shadow: inset 0 0 0 1px var(--vinho); background: var(--superficie);
+}
+.atvTarefa.aberta > .atvTarefaBtn:not(.on) { border-color: var(--campo); }
+.atvTarefa .atvSt { font-size: 11.5px; font-weight: 600; }
+.atvTarefa .atvNome { font-size: 14px; line-height: 1.35; }
+.atvTarefa .atvNota { font-size: 12.5px; }
+.atvTarefaSeta { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; color: var(--medio); font-size: 11px; }
+.atvTarefa.aberta .atvTarefaSeta { background: var(--cinza); }
+.atvSubs { margin-left: 14px; padding-left: 12px; gap: 6px; border-left: 1px solid var(--borda); }
+.atvSubs .atvCard { padding: 10px 12px; }
+.atvSubs .atvNome { font-size: 13.5px; font-weight: 600; }
+.atvNota .prazoAtrasado { color: #B42318; font-weight: 700; }
+.atvNota .prazoPerto { color: #8A5A00; font-weight: 700; }
+:root[data-theme="dark"] .atvNota .prazoAtrasado { color: #F08C80; }
+:root[data-theme="dark"] .atvNota .prazoPerto { color: #E9B45E; }
+
+/* ---------- janelas: só a janela rola (a página de trás para, sem a segunda barra de rolagem) ---------- */
+html { scrollbar-gutter: stable; }
+html:has(.fundoDr), body:has(.fundoDr) { overflow: hidden; }
+/* consulta: botão para ocultar a lista e ver o painel mais largo */
+.consultaAcoes { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.consultaAlternar { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--borda); border-radius: var(--raio);
+  background: var(--superficie); color: var(--medio); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.consultaAlternar:hover { border-color: var(--campo); color: var(--texto); }
+.consultaAlternar:focus-visible { outline: 2px solid var(--vinho); outline-offset: 1px; }
+.consultaCorpo.semLista { grid-template-columns: minmax(0, 1fr); }
+.consultaCorpo.semLista .consultaLista { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .consultaAlternar span { display: none; }
+  .consultaCorpo.semLista { grid-template-rows: minmax(0, 1fr); }
+}
+
+/* ---------- aba do técnico: atividades que abrem as tarefas ---------- */
+.tecAtividades { display: flex; flex-direction: column; gap: 8px; }
+.tecAtv { border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); overflow: hidden; }
+.tecAtv.aberta { border-color: var(--campo); }
+.tecAtvBotao { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: transparent;
+  color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.tecAtvBotao:hover { background: var(--cinza); }
+.tecAtvBotao:focus-visible { outline: 2px solid var(--vinho); outline-offset: -2px; }
+.tecAtvSeta { flex-shrink: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; color: var(--medio); font-size: 11px; }
+.tecAtv.aberta .tecAtvSeta { background: var(--cinza); }
+.tecAtvTexto { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tecAtvNome { display: flex; gap: 8px; font-size: 14.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tecAtvCod { flex-shrink: 0; font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--vinho); padding-top: 2px; }
+.tecAtvMeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--suave); }
+.tecAtvProgresso { flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tecAtvBarra { width: 120px; height: 6px; border-radius: 2px; background: var(--borda2); overflow: hidden; }
+.tecAtvBarra > span { display: block; height: 100%; background: var(--texto); }
+.tecAtv.feita .tecAtvBarra > span { background: #1F6B45; }
+.tecAtv.feita .tecAtvNome { color: var(--medio); }
+.tecAtvTarefas { border: 0; border-top: 1px solid var(--borda); border-radius: 0; margin-left: 0; }
+.tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 48px; }
+/* dentro do projeto, o código do projeto em cada tarefa é redundante */
+.tecAtvTarefas .tecProj { display: none; }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .tecAtvBotao { flex-wrap: wrap; }
+  .tecAtvProgresso { width: 100%; padding-left: 34px; }
+  .tecAtvBarra { flex: 1 1 auto; width: auto; }
+  .tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 20px; }
 }

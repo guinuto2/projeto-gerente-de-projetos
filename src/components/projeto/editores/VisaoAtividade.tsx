@@ -15,6 +15,8 @@ export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamen
   const bloqueioFase = bloqueioFaseAtividade(projeto, a.fase) || (pai ? bloqueioFaseAtividade(projeto, pai.fase) : '');
   const faltam = preReqs.filter(x => x.status !== 'Concluído');
   const resp = a.responsavel ? projeto.equipe.find(m => m.email.toLowerCase() === a.responsavel!.toLowerCase())?.nome || a.responsavel : '';
+  // subatividade sem responsável próprio: é do técnico responsável pela atividade principal
+  const respTexto = resp && a.responsavelHerdado ? `${resp} (da atividade principal)` : resp;
   const mudou = a.baselineInicio && (a.baselineInicio !== a.inicio || a.baselineTermino !== a.termino);
   const linha = (rotulo: string, valor: React.ReactNode) => (
     <div className="visaoLinha"><span>{rotulo}</span><div>{valor || '—'}</div></div>
@@ -34,7 +36,7 @@ export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamen
       <div className="visaoGrade">
         {linha('Fase', a.fase)}
         {linha('Equipe', a.equipe)}
-        {linha('Responsável', resp)}
+        {linha('Responsável', respTexto)}
         {a.pai && linha('Subatividade de', a.pai)}
         {a.pai && mostrarLancamento && linha('Lançada para o técnico', a.lancada === false ? 'Não — em preparação' : 'Sim')}
         {linha('Início previsto', comDia(a.inicio))}

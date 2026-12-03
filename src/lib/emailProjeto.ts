@@ -126,7 +126,7 @@ export function emailSolicitacaoGate(p: Projeto, g: Gate, progresso: { feitas: n
 
 /** Gate aprovado pelo PMO (G1 de projeto enviado pelo GP vira "Projeto aprovado"). */
 export function emailGateAprovado(p: Projeto, g: Gate, extra: { por: string; em: string; parecer: string; proximaFase: string }) {
-  const projetoAprovado = g.gate === 'G1';
+  const projetoAprovado = g.gate === 'G1' && p.situacaoCadastro !== 'Ativo';
   const encerrou = g.gate === 'G4';
   const titulo = projetoAprovado ? 'Projeto aprovado' : encerrou ? 'Projeto encerrado' : `${g.gate} aprovado`;
   const resultado = projetoAprovado
@@ -149,13 +149,13 @@ export function emailGateAprovado(p: Projeto, g: Gate, extra: { por: string; em:
   };
 }
 
-/** Projeto criado pelo PMO (já nasce aprovado). */
+/** Projeto criado pelo PMO: ativo em Iniciação, sem aprovação automática do G1. */
 export function emailProjetoCriadoPeloPmo({ projeto: p }: NovoProjeto, autor: string) {
   return {
-    assunto: `[Central Systech] Projeto aprovado · ${p.codigo} · ${p.cliente}`,
+    assunto: `[Central Systech] Novo projeto · ${p.codigo} · ${p.cliente}`,
     html: montar({
-      titulo: 'Projeto criado e aprovado pelo patrocinador',
-      intro: `${esc(autor)} criou o projeto <b>${esc(p.codigo)} · ${esc(p.nome)}</b>. Ele já está ativo no portfólio, com o G1 aprovado, na fase de <b>Planejamento</b>.`,
+      titulo: 'Novo projeto criado',
+      intro: `${esc(autor)} criou o projeto <b>${esc(p.codigo)} · ${esc(p.nome)}</b>. Ele está ativo no portfólio, na fase de <b>Iniciação</b>, com o G1 pendente de aprovação.`,
       dados: dadosProjeto(p), equipe: p.equipe, observacao: p.objetivo,
       botao: { texto: 'Abrir o projeto no portal', url: linkProjeto(p.codigo) },
       rodape: 'Mensagem automática da Central Systech.'
