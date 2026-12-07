@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Atividade, Projeto } from '../../types/models';
@@ -29,7 +30,7 @@ export function CronogramasExecucaoPMO() {
   const { dados, hoje } = usePortal();
   const { projetos, identidade } = useProjetosVisiveis();
   const { papel } = usePapel();
-  const ehTecnico = papel === 'Técnico';
+  const ehTecnico = ehTecnicoImplementacao(papel);
   // O Técnico mantém a aba Tarefas; os demais podem abrir o cronograma e o painel da atividade.
   const linkCronograma = (cod: string) => `/projeto/${encodeURIComponent(cod)}/${ehTecnico ? 'tarefas' : 'cronograma?fase=execucao'}`;
   const linkAtividade = (cod: string, atividade: string) => ehTecnico ? linkCronograma(cod) : `${linkCronograma(cod)}&atividade=${encodeURIComponent(atividade)}`;

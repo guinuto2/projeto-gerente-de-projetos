@@ -195,6 +195,9 @@ export interface Dados {
   documentos: Record<string, Arquivo[]>;
   /** técnicos da Systech (lista Portal Tecnicos) */
   tecnicos: Tecnico[];
+  /** Cadastros administrativos separados; ausentes apenas em dados piloto/legados. */
+  pmos?: Tecnico[];
+  patrocinadores?: Tecnico[];
 }
 
 export interface NovoProjeto { projeto: Projeto; atividades: Atividade[]; riscos: Risco[] }

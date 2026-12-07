@@ -1,12 +1,15 @@
+import { areaDoPapel } from '../../lib/areasTecnicas';
+import { AlternarPerfilServidor, podeAlternarPerfilServidor } from './AlternarPerfilServidor';
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Sino } from './Sino';
+import { MenuStorage } from './MenuStorage';
 import { AgendaCabecalho } from './AgendaCabecalho';
 import { usePortal } from '../../state/PortalContext';
 import { useToast } from '../../state/ToastContext';
 import { config } from '../../config/config';
 import { usePapel } from '../../state/PapelContext';
-import { DESCRICAO_PAPEL, SIGLA_PAPEL, type Papel } from '../../lib/permissoes';
+import { SIGLA_PAPEL, nomePapel, ehTecnicoImplementacao, ehTecnicoNovaArea, type Papel } from '../../lib/permissoes';
 import { aplicarTema, temaSalvo, type Tema } from '../../lib/tema';
 import { ehPatrocinador } from '../../lib/patrocinadores';
 
@@ -16,11 +19,15 @@ export function Cabecalho() {
   // celular: o menu fica recolhido atrás do botão ☰ e fecha sozinho ao trocar de página
   const [menuAberto, setMenuAberto] = useState(false);
   const local = useLocation();
+  const navegar = useNavigate();
   useEffect(() => { setMenuAberto(false); }, [local.pathname]);
   const { fonte, usuario, sincronizando, ocupado, atualizadoEm, atualizar, restaurarPiloto } = usePortal();
   const toast = useToast();
   const { papel, trocar, pode, disponiveis } = usePapel();
   const sigla = SIGLA_PAPEL[papel];
+  const novaArea = ehTecnicoNovaArea(papel);
+  const area = areaDoPapel(papel);
+  const alternavel = podeAlternarPerfilServidor(disponiveis);
   // o título da aba do navegador acompanha o perfil
   useEffect(() => { document.title = `${sigla} · Central Systech`; }, [sigla]);
   const piloto = fonte.modo === 'piloto';
@@ -34,7 +41,7 @@ export function Cabecalho() {
   const classe = ({ isActive }: { isActive: boolean }) => (isActive ? 'ativo' : '');
 
   return (
-    <header className="header">
+    <header className={`header${alternavel ? ' perfilBuAlternavel' : ''}`}>
       {(ocupado || sincronizando) && <div className="barraCarregando" role="progressbar" aria-label="Carregando" />}
       {/* abre e fecha a barra lateral (só no computador; no celular continua a barra no topo) */}
       <button type="button" className="recolherLateral" aria-pressed={recolhida}
@@ -45,23 +52,24 @@ export function Cabecalho() {
         </svg>
       </button>
       <div className="headerIn">
-        <NavLink className="logo" to="/"><div className="marca" title={`Central Systech · perfil ${papel}`}>
-          {/* símbolo da Systech no lugar da sigla do perfil (o perfil continua no título e para leitores de tela) */}
-          <img src={`${import.meta.env.BASE_URL}systech-simbolo.png`} alt="" width={32} height={32} />
-          <span className="sr-only">Perfil {papel}</span>
-        </div><div className="logoTxt">Central Systech</div></NavLink>
+        <NavLink className="logo" to="/" aria-label="Central Systech"><div className="marca" title={`Perfil: ${nomePapel(papel)}`}>{sigla}</div><img className="marcaSystech" src={`${import.meta.env.BASE_URL}favicon.png`} alt="" width="32" height="32" /><div className="logoTxt">Central Systech</div></NavLink>
         <button type="button" className="menuBtn" aria-label={menuAberto ? 'Fechar o menu' : 'Abrir o menu'} aria-expanded={menuAberto} aria-controls="menu-portal"
           onClick={() => setMenuAberto(v => !v)}>{menuAberto ? '✕' : '☰'}</button>
-        <nav id="menu-portal" className={`nav ${menuAberto ? 'aberto' : ''}`} aria-label="Portal">
+        <nav id="menu-portal" className={`nav ${menuAberto ? 'aberto' : ''}`} aria-label={area ? `BU ${area}` : 'Portal'}>
+          {area ? <>
+            <h2 className="navTxt tituloBuStorage">BU {area}</h2>
+            <MenuStorage recolhida={recolhida} area={area} />
+          </> : <>
           <NavLink to="/" end className={classe} title={recolhida ? 'Portfólio' : undefined}><IconeNav nome="portfolio" /><span className="navTxt">Portfólio</span></NavLink>
           {pode('criarProjeto') && <NavLink to="/novo" className={classe} title={recolhida ? 'Novo projeto' : undefined}><IconeNav nome="novo" /><span className="navTxt">Novo projeto</span></NavLink>}
-          <NavLink to="/cronogramas" className={classe} title={recolhida ? 'Cronograma de execução' : undefined}><IconeNav nome="cronogramas" /><span className="navTxt">Cronograma de execução</span></NavLink>
+          {!novaArea && <NavLink to="/cronogramas" className={classe} title={recolhida ? 'Cronograma de execução' : undefined}><IconeNav nome="cronogramas" /><span className="navTxt">Cronograma de execução</span></NavLink>}
           {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe} title={recolhida ? 'Atualizar status' : undefined}><IconeNav nome="atualizar" /><span className="navTxt">Atualizar status</span></NavLink>}
-          {papel === 'Técnico' && <NavLink to="/wiki" className={classe} title={recolhida ? 'Wiki' : undefined}><IconeNav nome="wiki" /><span className="navTxt">Wiki</span></NavLink>}
+          {ehTecnicoImplementacao(papel) && <NavLink to="/wiki" className={classe} title={recolhida ? 'Wiki' : undefined}><IconeNav nome="wiki" /><span className="navTxt">Wiki</span></NavLink>}
           {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe} title={recolhida ? 'Financeiro' : undefined}><IconeNav nome="financeiro" /><span className="navTxt">Financeiro</span></NavLink>}
+          </>}
         </nav>
         {config.dataSimulada && <span className="dataSimulada" title="config.js: dataSimulada">Data simulada · {config.dataSimulada.split('-').reverse().join('/')}</span>}
-        {papel !== 'Cliente' && <AgendaCabecalho />}
+        {papel !== 'Cliente' && <AgendaCabecalho mostrarAtividade={!novaArea} />}
         {papel !== 'Cliente' && <Sino />}
         <img className="logoAniversarioHeader" src={`${import.meta.env.BASE_URL}Systech20anos.png`}
           alt="Systech — 20 anos" width="806" height="180" />
@@ -69,7 +77,7 @@ export function Cabecalho() {
           status={piloto ? 'Modo piloto · sem conexão' : sincronizando ? 'SharePoint · atualizando…' : `SharePoint · atualizado às ${atualizadoEm}`}
           sincronizando={sincronizando}
           aoAtualizar={() => atualizar(true)}
-          aoTrocarPapel={p => { trocar(p); toast(`Perfil ${p}: ${DESCRICAO_PAPEL[p].toLowerCase()}.`); }}
+          aoTrocarPapel={p => { trocar(p); if (alternavel && local.pathname !== '/') navegar('/', { replace: true }); }}
           aoSair={() => fonte.sair()}
           aoRestaurar={async () => {
             if (!confirm('Desfazer todas as alterações feitas no modo piloto neste navegador?')) return;
@@ -105,7 +113,7 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
       <button type="button" className="btnMenu" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto(a => !a)} title={nome}>
         <span className={`avatar ${piloto ? '' : 'on'}`}>{iniciais(nome)}</span>
         {/* nome e perfil: só aparecem na barra lateral do computador */}
-        <span className="btnMenuTxt" aria-hidden="true"><span className="btnMenuNome">{nome}</span><span className="btnMenuPerfil">Perfil {papel}</span></span>
+        <span className="btnMenuTxt" aria-hidden="true"><span className="btnMenuNome">{nome}</span><span className="btnMenuPerfil">Perfil {nomePapel(papel)}</span></span>
         <span className="seta" aria-hidden="true">▾</span>
       </button>
       {aberto && (
@@ -130,13 +138,13 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
             <span className="ico" aria-hidden="true">{tema === 'escuro' ? '☾' : '☀'}</span>Modo escuro
             <span className={`interruptor ${tema === 'escuro' ? 'on' : ''}`} aria-hidden="true"><i /></span>
           </button>
-          {disponiveis.length > 1 ? (
+          {podeAlternarPerfilServidor(disponiveis) ? <AlternarPerfilServidor papel={papel} aoTrocar={aoTrocarPapel} /> : disponiveis.length > 1 ? (
             <label className="menuItem menuPerfil">
               <span className="ico" aria-hidden="true">◐</span>{piloto ? 'Perfil (piloto)' : 'Perfil'}
-              <select value={papel} onChange={e => aoTrocarPapel(e.target.value as Papel)}>{disponiveis.map(p => <option key={p}>{p}</option>)}</select>
+              <select value={papel} onChange={e => aoTrocarPapel(e.target.value as Papel)}>{disponiveis.map(p => <option key={p} value={p}>{nomePapel(p)}</option>)}</select>
             </label>
           ) : (
-            <div className="menuItem menuPerfil" title="Perfil atribuído no Entra ID"><span className="ico" aria-hidden="true">◐</span>Perfil<b style={{ marginLeft: 'auto' }}>{papel}</b></div>
+            <div className="menuItem menuPerfil" title="Perfil atribuído no Entra ID"><span className="ico" aria-hidden="true">◐</span>Perfil<b style={{ marginLeft: 'auto' }}>{nomePapel(papel)}</b></div>
           )}
           <div className="menuSep" />
           {piloto

@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { useState } from 'react';
 import { avisoFimDeSemana, avisoHorasPlanejadas, avisoSobrecarga, tarefasNoPeriodo } from '../../lib/validacoes';
 import type { Atividade, Projeto } from '../../types/models';
@@ -38,11 +39,11 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
   const codigo = pai ? codigoSubatividade(lista.map(a => a.codigo), pai.codigo) : '';
   const pessoas = (projeto?.equipe || []).filter(m => m.email);
   // o técnico inclui para si mesmo; o PMO escolhe o técnico
-  const [f, setF] = useState({ nome: '', inicio: '', termino: '', responsavel: papel === 'Técnico' ? meuEmail.toLowerCase() : '', lancar: false, horas: '' });
+  const [f, setF] = useState({ nome: '', inicio: '', termino: '', responsavel: ehTecnicoImplementacao(papel) ? meuEmail.toLowerCase() : '', lancar: false, horas: '' });
   const inicio = f.inicio || (pai ? (hoje > pai.inicio ? hoje : pai.inicio) : hoje);
   const termino = f.termino || (pai && pai.termino >= inicio ? pai.termino : inicio);
   // PMO: sem escolha, a subatividade fica com o técnico responsável pela atividade principal
-  const responsavel = f.responsavel || (papel !== 'Técnico' ? pai?.responsavel || '' : '');
+  const responsavel = f.responsavel || (!ehTecnicoImplementacao(papel) ? pai?.responsavel || '' : '');
   const sobrecarga = avisoSobrecarga(tarefasNoPeriodo(dados, responsavel, inicio, termino));
   const podeAgendar = !!fonte.criarReuniaoTeams && reuniaoGravavel;
   const [reuniao, setReuniao] = useState(() => formReuniaoInicial(projetos[0]?.equipe || [], '', '', meuEmail));
@@ -67,7 +68,7 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
         inicio, termino, baselineInicio: inicio, baselineTermino: termino,
         status: 'Planejado', percentual: 0, marco: false, pai: pai.codigo, descricao: '', observacao: '', responsavel,
         // a tarefa do próprio técnico já nasce lançada; a do PMO fica em preparação, a menos que ele marque para lançar
-        lancada: papel === 'Técnico' ? true : f.lancar,
+        lancada: ehTecnicoImplementacao(papel) ? true : f.lancar,
         horasPlanejadas: f.horas === '' ? undefined : Math.max(0, Number(f.horas) || 0)
       } as Atividade);
       if (reuniao.ativa) {
@@ -120,14 +121,14 @@ export function NovaSubatividade({ projetos, pai: paiFixo, meuEmail, aoCriada, a
         <label className="campo">Término *<input className="ctl" type="date" min={inicio} value={termino} onChange={e => setF(s => ({ ...s, termino: e.target.value }))} />{avisoFimDeSemana(termino) && <span className="dica fds">Atenção: {avisoFimDeSemana(termino)}.</span>}</label>
       </div>
       <label className="campo">Técnico responsável *
-        <select className="ctl" value={responsavel} disabled={papel === 'Técnico'} onChange={e => setF(s => ({ ...s, responsavel: e.target.value }))}>
+        <select className="ctl" value={responsavel} disabled={ehTecnicoImplementacao(papel)} onChange={e => setF(s => ({ ...s, responsavel: e.target.value }))}>
           <option value="">— escolha —</option>
           {pessoas.map(m => <option key={m.email} value={m.email.toLowerCase()}>{m.nome}</option>)}
           {responsavel && !pessoas.some(m => m.email.toLowerCase() === responsavel.toLowerCase()) && <option value={responsavel}>{responsavel}</option>}
         </select>
-        {sobrecarga && <span className="dica fds">Atenção: {papel === 'Técnico' ? 'você' : pessoas.find(m => m.email.toLowerCase() === responsavel.toLowerCase())?.nome || 'esse técnico'} {sobrecarga}.</span>}
+        {sobrecarga && <span className="dica fds">Atenção: {ehTecnicoImplementacao(papel) ? 'você' : pessoas.find(m => m.email.toLowerCase() === responsavel.toLowerCase())?.nome || 'esse técnico'} {sobrecarga}.</span>}
       </label>
-      {papel !== 'Técnico' && (
+      {!ehTecnicoImplementacao(papel) && (
         <label className="chk"><input type="checkbox" checked={f.lancar} onChange={e => setF(s => ({ ...s, lancar: e.target.checked }))} /> Lançar para o técnico agora</label>
       )}
       <ReuniaoTeams equipe={projeto?.equipe || []} meuEmail={meuEmail} dataMinima={hoje}

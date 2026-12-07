@@ -1,6 +1,6 @@
 import type { MembroEquipe } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
-import { ativos, gerentesParaCadastro, tecnicoPorNome, tecnicosParaCadastro } from '../../lib/pessoas';
+import { gerentesDoCadastro, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
 import { FUNCOES_EQUIPE } from '../../lib/constantes';
 import { papeisPatrocinioDaFuncao } from '../../lib/patrocinadores';
 
@@ -15,12 +15,12 @@ const pessoaVazia = (): MembroEquipe => ({ nome: '', funcao: 'Responsável do cl
  * (lista Portal Tecnicos): nome, e-mail e empresa vêm de lá.
  */
 export function EditorEquipe({ equipe, gerente, arquiteto, aoMudar }: Props) {
-  const { dados, pessoasApp } = usePortal();
+  const { dados } = usePortal();
   const mesmoNome = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
-  const tecnicos = tecnicosParaCadastro(ativos(dados.tecnicos || []), pessoasApp);
-  // gerente: pessoas com essa função na lista Portal Tecnicos
+  const tecnicos = tecnicosParaImplementacao(dados.tecnicos || []);
+  // gerente: pessoas ativas no Portal PMO
   const opcoes = (funcao: string): { nome: string; email: string }[] =>
-    funcao === 'Gerente de projeto' ? gerentesParaCadastro(dados.tecnicos || []) : [];
+    funcao === 'Gerente de projeto' ? gerentesDoCadastro(dados) : [];
   const mudar = (i: number, campos: Partial<MembroEquipe>) => aoMudar(equipe.map((m, k) => (k === i ? { ...m, ...campos } : m)));
   const escolherTecnico = (i: number, nome: string) => {
     const t = tecnicoPorNome(tecnicos, nome);
@@ -67,7 +67,7 @@ export function EditorEquipe({ equipe, gerente, arquiteto, aoMudar }: Props) {
                       ? <select className="ctl" aria-label="Técnico" value={m.nome} disabled={fixo} onChange={e => escolherTecnico(i, e.target.value)}>
                           <option value="">— escolha o técnico —</option>
                           {tecnicos.filter(t => livre(t, m.nome)).map(t => <option key={t.email || t.nome} value={t.nome}>{t.nome}</option>)}
-                          {m.nome && !naTabela && <option value={m.nome}>{m.nome} (fora da tabela)</option>}
+                          {m.nome && !naTabela && <option value={m.nome} disabled>{m.nome} (fora da lista)</option>}
                         </select>
                       : <input className="ctl" aria-label="Nome" value={m.nome} disabled={fixo} style={fixo && m.funcao === 'Arquiteto' ? { color: 'var(--suave)' } : undefined} onChange={e => mudar(i, { nome: e.target.value })} />}
                   </td>
@@ -94,7 +94,7 @@ export function EditorEquipe({ equipe, gerente, arquiteto, aoMudar }: Props) {
       <div>
         <button type="button" className="btn pq" onClick={() => aoMudar([...equipe, tecnicos.length ? tecnicoVazio() : pessoaVazia()])}>+ Adicionar pessoa</button>
       </div>
-      {!tecnicos.length && <p className="sub">Nenhum técnico cadastrado. Rode o script provisionar-portal.ps1 para criar e popular a lista Portal Tecnicos.</p>}
+      {!tecnicos.length && <p className="sub">Nenhum técnico ativo com função VMware ou Servidor/VMware encontrado no Portal Tecnicos.</p>}
     </div>
   );
 }

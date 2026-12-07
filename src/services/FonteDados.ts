@@ -1,3 +1,4 @@
+import type { AreaTecnica } from '../lib/areasTecnicas';
 import type { Arquivo, Atividade, Dados, Gate, NovaReuniao, NovoProjeto, PastaDocumentos, Pendencia, Projeto, RegistroHistorico, Risco } from '../types/models';
 
 /**
@@ -20,6 +21,11 @@ export interface FonteDados {
   salvarProjeto(p: Projeto, campos: Partial<Projeto>): Promise<void>;
   salvarGate(p: Projeto, g: Gate, campos: Partial<Gate>): Promise<void>;
   criarProjeto(novo: NovoProjeto): Promise<void>;
+  cadastrosStorage?(area?: AreaTecnica): Promise<import('../lib/projetosStorage').CadastrosStorage>;
+  criarProjetoStorage?(novo: import('../lib/projetosStorage').NovoProjetoStorage, area?: AreaTecnica): Promise<string>;
+  /** projetos da BU Storage para o painel (no piloto, dados fictícios relativos a `hoje`) */
+  carregarArea?(area: AreaTecnica): Promise<{ cadastros: import('../lib/projetosStorage').CadastrosStorage; projetos: import('../lib/painelStorage').ProjetoStorage[] }>;
+  projetosStorage?(hoje?: string, area?: AreaTecnica): Promise<import('../lib/painelStorage').ProjetoStorage[]>;
   /** apaga o projeto e tudo que está vinculado a ele (gates, atividades, riscos, pendências, decisões) */
   excluirProjeto(d: Dados, p: Projeto, opcoes: { documentos: boolean }): Promise<void>;
   /** devolve a atividade com o _id gerado pela lista */
@@ -50,25 +56,25 @@ export interface FonteDados {
   /** true quando quem está logado é um cliente (de fora da Systech) lendo só a pasta do órgão */
   modoCliente?: boolean;
   /** documentos da Wiki editados pelos técnicos (null se a lista "Portal Wiki" ainda não existe) */
-  wikiDocs?(): Promise<import('../lib/wiki').ModeloSalvo[] | null>;
+  wikiDocs?(area?: AreaTecnica): Promise<import('../lib/wiki').ModeloSalvo[] | null>;
   /** grava (cria ou substitui) um documento da Wiki */
-  salvarWikiDoc?(d: import('../lib/wiki').ModeloSalvo): Promise<void>;
+  salvarWikiDoc?(d: import('../lib/wiki').ModeloSalvo, area?: AreaTecnica): Promise<void>;
   /** arquivos da biblioteca "Wiki Tecnicos" (null se a biblioteca ainda não existe) */
-  arquivosWiki?(): Promise<{ id: string; nome: string; tamanho: number; url: string; modificado: string; descricao?: string }[] | null>;
+  arquivosWiki?(area?: AreaTecnica): Promise<{ id: string; nome: string; tamanho: number; url: string; modificado: string; descricao?: string }[] | null>;
   /** envia (ou substitui) um arquivo na biblioteca "Wiki Tecnicos", com uma descrição opcional */
-  enviarArquivoWiki?(arquivo: File, descricao: string, pasta?: string): Promise<void>;
+  enviarArquivoWiki?(arquivo: File, descricao: string, pasta?: string, area?: AreaTecnica): Promise<void>;
   /** documentos de comprovação para editais de cada fabricante (pasta Comprovacoes/<id> da biblioteca Wiki Tecnicos) */
-  comprovacoesWiki?(ids: string[]): Promise<Record<string, { id: string; nome: string; tamanho: number; url: string; modificado: string; descricao?: string; pasta: string; tipo: 'arquivo' | 'pasta'; qtd?: number }[]> | null>;
+  comprovacoesWiki?(ids: string[], area?: AreaTecnica): Promise<Record<string, { id: string; nome: string; tamanho: number; url: string; modificado: string; descricao?: string; pasta: string; tipo: 'arquivo' | 'pasta'; qtd?: number }[]> | null>;
   /** cria uma pasta (e as anteriores do caminho) na biblioteca Wiki Tecnicos */
-  criarPastaWiki?(caminho: string): Promise<void>;
+  criarPastaWiki?(caminho: string, area?: AreaTecnica): Promise<void>;
   /** renomeia um arquivo ou pasta da biblioteca Wiki Tecnicos */
-  renomearItemWiki?(id: string, novoNome: string): Promise<void>;
+  renomearItemWiki?(id: string, novoNome: string, area?: AreaTecnica): Promise<void>;
   /** exclui um arquivo ou pasta da biblioteca Wiki Tecnicos (vai para a lixeira do SharePoint) */
-  excluirItemWiki?(id: string): Promise<void>;
+  excluirItemWiki?(id: string, area?: AreaTecnica): Promise<void>;
   /** altera a descrição de um arquivo da biblioteca Wiki Tecnicos */
-  descreverItemWiki?(id: string, descricao: string): Promise<void>;
+  descreverItemWiki?(id: string, descricao: string, area?: AreaTecnica): Promise<void>;
   /** conteúdo de um arquivo da biblioteca da Wiki, para baixar */
-  baixarArquivoWiki?(id: string): Promise<Blob>;
+  baixarArquivoWiki?(id: string, area?: AreaTecnica): Promise<Blob>;
   /** exclui um arquivo da biblioteca (vai para a lixeira) */
   excluirArquivo?(cod: string, pasta: string, arquivo: Arquivo): Promise<void>;
   criarRisco(p: Projeto, r: Risco): Promise<Risco>;

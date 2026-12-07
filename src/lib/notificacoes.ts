@@ -17,3 +17,8 @@ export function avisoDentroDoPrazo(n: { quando: string; lida: boolean }, agora: 
   const dias = n.lida ? 7 : 30;
   return agora.getTime() - data < dias * 24 * 60 * 60 * 1000;
 }
+
+/** Storage só exibe avisos vinculados à sua própria área. Não reutiliza avisos de implementação. */
+export function avisoDaAreaStorage(n: { link?: string }): boolean {
+  return /^\/storage(?:\/|[?#]|$)/.test(n.link || '');
+}

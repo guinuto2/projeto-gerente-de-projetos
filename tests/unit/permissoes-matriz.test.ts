@@ -17,6 +17,10 @@ const ESPERADO: Record<Papel, Acao[]> = {
   'Patrocinador Geral': ['aprovarGate'],
   'Patrocinador VMware': ['aprovarGate'],
   'Técnico': ['atualizarAtividade', 'criarSubatividade', 'enviarDocumento'],
+  'Técnico VMware/Servidor': ['atualizarAtividade', 'criarSubatividade', 'enviarDocumento'],
+  'Técnico Storage': [],
+  'Técnico Client': [],
+  'Técnico Servidores': [],
   Cliente: [],
 };
 

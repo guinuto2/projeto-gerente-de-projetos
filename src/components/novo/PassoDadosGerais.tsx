@@ -1,9 +1,11 @@
 import type { FormProjeto } from './formulario';
 import { PARCEIROS } from '../../lib/parceiro';
 import { CODIGO_PADRAO, clienteParecido, normalizarCodigo } from '../../lib/validacoes';
-import { MODELOS_FATURAMENTO, REGRA_FATURAMENTO, TIPOS_PROJETO } from '../../lib/constantes';
-import { ativos, gerentesParaCadastro, tecnicoPorNome, tecnicosParaCadastro } from '../../lib/pessoas';
+import { MODELOS_FATURAMENTO, REGRA_FATURAMENTO } from '../../lib/constantes';
+import { gerentesDoCadastro, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
 import { usePortal } from '../../state/PortalContext';
+
+const TIPOS_IMPLEMENTACAO = ['VMware', 'Omnissa'];
 
 type Campo = keyof Omit<FormProjeto, 'atividades' | 'riscos' | 'equipe' | 'tarefasModelo'>;
 interface Props { form: FormProjeto; mudar: (c: Campo, v: string) => void; edicao?: boolean; aoEscolherArquiteto?: (nome: string, email: string) => void; dataMinima?: string;
@@ -11,11 +13,10 @@ interface Props { form: FormProjeto; mudar: (c: Campo, v: string) => void; edica
   aoEscolherPessoa?: (funcao: string, nome: string, email: string) => void }
 
 export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquiteto, dataMinima, aoEscolherPessoa }: Props) {
-  const { dados, pessoasApp } = usePortal();
-  const tecnicos = tecnicosParaCadastro(ativos(dados.tecnicos || []), pessoasApp);
-  // Gerente é escolhido somente entre os profissionais ativos com Função = Gerente
-  // (ou Gerente de projeto) no Portal Tecnicos, sem fallback para PMOs ou técnicos.
-  const gerentesDisponiveis = gerentesParaCadastro(dados.tecnicos || []);
+  const { dados } = usePortal();
+  const tecnicos = tecnicosParaImplementacao(dados.tecnicos || []);
+  // Gerentes são escolhidos no cadastro Portal PMO, não na lista de técnicos.
+  const gerentesDisponiveis = gerentesDoCadastro(dados);
   // clientes já usados: sugestões e aviso de nome parecido (ex.: "TRF 1" e "TRF1")
   const clientes = Array.from(new Set(dados.projetos.map(p => p.cliente).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const parecido = form.cliente.trim() ? clienteParecido(form.cliente, clientes) : null;
@@ -44,9 +45,9 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
         </label>
         <label className="campo">Tipo
           <select className="ctl" value={form.tipo} onChange={e => mudar('tipo', e.target.value)}>
-            {TIPOS_PROJETO.map(t => <option key={t}>{t}</option>)}
+            {TIPOS_IMPLEMENTACAO.map(t => <option key={t}>{t}</option>)}
             {/* projeto antigo com tipo que saiu da lista: mantém o valor até ser trocado */}
-            {form.tipo && !TIPOS_PROJETO.includes(form.tipo) && <option value={form.tipo}>{form.tipo} (fora da lista)</option>}
+            {edicao && form.tipo && !TIPOS_IMPLEMENTACAO.includes(form.tipo) && <option value={form.tipo} disabled>{form.tipo} (fora da lista)</option>}
           </select>
         </label>
         {campo('contrato', 'Contrato / pedido')}
@@ -79,9 +80,9 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
             {gerentesDisponiveis.map(p => <option key={p.email || p.nome} value={p.nome} disabled={p.nome === form.arquiteto}>{p.nome}</option>)}
             {/* Em projetos antigos, exibe o gerente já salvo, mas não permite escolhê-lo novamente. */}
             {edicao && form.gerente && !gerentesDisponiveis.some(p => p.nome === form.gerente) &&
-              <option value={form.gerente} disabled>{form.gerente} (não cadastrado como Gerente)</option>}
+              <option value={form.gerente} disabled>{form.gerente} (fora do Portal PMO)</option>}
           </select>
-          {!gerentesDisponiveis.length && <span className="dica">Nenhum gerente ativo encontrado. Cadastre ou atualize a função para Gerente de projeto na lista Portal Tecnicos.</span>}
+          {!gerentesDisponiveis.length && <span className="dica">Nenhum PMO ativo com e-mail encontrado. Confira a lista Portal PMO.</span>}
         </label>
         <label className="campo">Arquiteto
           <select className="ctl" value={form.arquiteto} onChange={e => {
@@ -93,7 +94,7 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
             <option value="">— selecione —</option>
             {tecnicos.map(a => <option key={a.email || a.nome} value={a.nome} disabled={a.nome === form.gerente}>{a.nome}</option>)}
             {/* mantém o valor atual de projetos antigos, mesmo que não esteja na tabela */}
-            {form.arquiteto && !tecnicoPorNome(tecnicos, form.arquiteto) && <option value={form.arquiteto}>{form.arquiteto} (fora da tabela)</option>}
+            {form.arquiteto && !tecnicoPorNome(tecnicos, form.arquiteto) && <option value={form.arquiteto} disabled>{form.arquiteto} (fora da lista)</option>}
           </select>
         </label>
         {campo('inicio', 'Início previsto *', { type: 'date', min: dataMinima })}

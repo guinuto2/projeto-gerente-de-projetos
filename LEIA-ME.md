@@ -1,5 +1,35 @@
 # Central Systech — v4.8 (React)
 
+**Painel da BU Storage** (perfil Técnico Storage, página inicial) — visão geral lida da lista *Portal Projetos Storage*:
+indicadores (ativos e % da carteira, em execução, acompanhar, parados, concluídos/cancelados, sem atualização há mais de
+15 dias pela coluna Modified), pulso de atualização (um quadrado por projeto ativo, listrado quando desatualizado),
+distribuição por status (rosca), carteira ativa por responsável (barras empilhadas) e fabricantes (ativos × concluídos;
+acima de 8, os menores viram "Outros"). Filtros por responsável e fabricante; dica ao passar o mouse e tabela de dados em
+cada gráfico. Mapeamento de status: Em andamento → Em execução; Aguardando fabricante → Acompanhar; Aguardando cliente →
+Parado. Cores validadas para daltonismo nos modos claro e escuro. No modo piloto, os projetos são fictícios.
+Arquivos: `src/pages/PainelStoragePage.tsx`, `src/lib/painelStorage.ts`, `src/services/storage.ts` (projetos()),
+`src/lib/storageDemonstracao.ts`, `src/components/storage/painel-storage.css`.
+
+**Projetos da BU Storage** (perfil Técnico Storage, menu *Projetos*) — lista de *Portal Projetos Storage* em **Tabela** ou **Quadro** (colunas por status). Busca em todos os campos (sem acento), filtros de responsável, comercial, fabricante, edital, atualização e resultado; atalhos de status com contagem (*Concluído* reúne concluídos e perdidos/No-Go); ordenação por cliente ou última atualização; **Exportar seleção** baixa um CSV (separado por ";", abre direto no Excel) com o que está filtrado. O medidor de atualização usa a coluna *Modified*: 4 barras até 7 dias, 3 até 15, 2 até 30 e 1 acima disso; ativos há mais de 15 dias levam o alerta ⚠. Clicar num projeto (tabela ou quadro) abre o painel lateral com todos os dados dele, como a atividade no projeto. O Painel usa as cores do ciclo de vida: execução preta, concluído verde, parado vermelho, acompanhar amarelo, sem status cinza.
+
+A data do edital vem da nova coluna **DataEdital** (*Data do edital*) de *Portal Projetos Storage*. Para criá-la numa lista existente, rode `-SomenteAreasTecnicas` (incremental).
+
+**Equipe de pré-vendas** (menu *Equipe*) — um cartão por técnico ativo com Função Storage em *Portal Tecnicos*, mesmo sem projeto, e também quem ainda responde por projeto ativo fora do cadastro (marcado "fora do cadastro ativo"). Mostra ativos, em execução, parados e concluídos (com os perdidos), a barra da carteira ativa por status e os projetos ativos do mais desatualizado ao mais recente. Clicar num projeto abre o painel lateral; **Ver projetos** abre a lista já filtrada pelo responsável.
+
+**Clientes** (menu *Clientes*) — os projetos de cada cliente juntos, com quantidade, ativos, responsáveis, fabricantes, status e última atualização. Clicar no cliente abre a lista de projetos filtrada por ele.
+
+**Vínculo projeto ↔ cliente.** O provisionamento (completo ou `-SomenteAreasTecnicas`) cria a lista **Portal Cadastro Clientes** (nome, sigla, ativo) e a coluna **Cliente (cadastro)** (`ClienteCadastro`, lookup) em *Portal Projetos Storage/Client/Servidores*. Em seguida vincula os projetos que só tinham o nome digitado: compara o nome sem acento, pontuação ou maiúsculas, reaproveita o cliente que já existe ou cadastra um novo. A coluna *Modified* não muda (SystemUpdate), então a "última atualização" continua certa. No **Novo projeto**, o campo Cliente sugere os clientes cadastrados; um nome novo entra no cadastro ao salvar. A coluna de texto *Cliente* continua com o nome.
+
+**Função = especialidade em Portal Tecnicos.** Os técnicos são os responsáveis de pré-venda, e a Função (VMware, Servidor, Client, Storage ou Servidor/VMware) é a especialidade: quem é Storage aparece só nos projetos de Storage, e o cadastro de implementação VMware/Servidor mostra só VMware e Servidor/VMware. Técnicos com *Ativo* em branco contam como ativos (só *Ativo = Não* tira da lista).
+
+A limpeza do SharePoint roda sozinha no provisionamento completo e em `-SomenteAreasTecnicas`, `-SomenteFuncoesTecnicos` e `-FuncaoComoEspecialidade`:
+
+1. Move PMO e patrocinadores para *Portal PMO* / *Portal Patrocinadores* e tira PMO, Patrocinador VMware, Patrocinador Geral e Gerente de projeto das opções de Função. Se algum cadastro impedir isso (por exemplo, e-mail duplicado ou a função antiga "Patrocinador"), o script avisa qual item corrigir e segue para as próximas etapas.
+2. Copia a Especialidade para a Função de quem ainda não tem uma especialidade ("Servidores/VMware" vira "Servidor/VMware"). Quando as duas são diferentes, vale a Função.
+3. Remove a coluna *Especialidade técnica*.
+
+Nenhum técnico é excluído; só os cadastros que eram apenas PMO/patrocinador vão para a lixeira do site, depois de copiados e conferidos (o mesmo de `-ConcluirSeparacaoFuncoes`). Até a coluna sair, o portal já usa a Especialidade de quem tem Função genérica ("Técnico").
+
 **Responsável herdado, acompanhamento, Atualizar status por tarefa e consulta do kanban** — (1) A subatividade sem
 responsável próprio é do técnico responsável pela atividade principal (`src/lib/responsavel.ts`, aplicado na leitura dos
 dados em `PortalContext`, sem regravar nada); subatividade nova já vem com esse técnico; trocar o responsável da atividade

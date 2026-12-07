@@ -98,7 +98,7 @@ export function NovoProjetoPage() {
     setEnviando(true); setErro('');
     try {
       // A fase inicial acompanha o histórico importado.
-      const novo = montarProjeto(form, situacao, dados.tecnicos);
+      const novo = montarProjeto(form, situacao, dados.tecnicos, dados.pmos);
       novo.projeto.criadoPor = fonte.modo === 'piloto' ? usuario : (fonte.email() || usuario);
       await criarProjeto(novo);
       toast(situacao === 'Rascunho' ? 'Rascunho salvo. Ele fica em “Rascunhos”, no portfólio.' : situacao === 'Ativo' ? `Projeto criado e ativo na fase de ${novo.projeto.fase}.` : 'Projeto enviado para aprovação do patrocinador.');
@@ -145,7 +145,7 @@ export function NovoProjetoPage() {
           <EditorEquipe equipe={form.equipe} gerente={form.gerente} arquiteto={form.arquiteto} tipoProjeto={form.tipo} aoMudar={e => setForm(f => ({ ...f, equipe: e }))} />
         </>}
         {passo === 1 && <PassoEscopo form={form} mudar={mudar} />}
-        {passo === 2 && <PassoCronograma linhas={form.atividades} aoMudar={(l, renum) => setForm(f => { const r = renum ? renumerarComTarefas(l, f.tarefasModelo || []) : null; return { ...f, atividades: r?.atividades || l, tarefasModelo: r?.tarefas || f.tarefasModelo }; })} aoMudarData={mudarDataAtividade} modelos={modelos} tipo={form.tipo} tarefasDoModelo={(form.tarefasModelo || []).filter(t => form.atividades.some(a => a.codigo === t.pai)).length} aoAplicarModelo={aplicarModelo} inicioProjeto={form.inicio} equipeProjeto={montarEquipe(form, dados.tecnicos)} aoImportar={importarCronograma} />}
+        {passo === 2 && <PassoCronograma linhas={form.atividades} aoMudar={(l, renum) => setForm(f => { const r = renum ? renumerarComTarefas(l, f.tarefasModelo || []) : null; return { ...f, atividades: r?.atividades || l, tarefasModelo: r?.tarefas || f.tarefasModelo }; })} aoMudarData={mudarDataAtividade} modelos={modelos} tipo={form.tipo} tarefasDoModelo={(form.tarefasModelo || []).filter(t => form.atividades.some(a => a.codigo === t.pai)).length} aoAplicarModelo={aplicarModelo} inicioProjeto={form.inicio} equipeProjeto={montarEquipe(form, dados.tecnicos, false, dados.pmos)} aoImportar={importarCronograma} />}
         {passo === 3 && <PassoRiscos linhas={form.riscos} aoMudar={l => setForm(f => ({ ...f, riscos: l }))} aoUsarModelo={() => setForm(f => ({ ...f, riscos: riscosModelo() }))} />}
         {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
         <div className="linha" style={{ borderTop: '1px solid var(--borda2)', paddingTop: 16 }}>
@@ -171,7 +171,7 @@ export function NovoProjetoPage() {
           <ul className="ul" style={{ marginTop: 0 }}>
             <li><b>{form.nome}</b> · {form.cliente} · {form.tipo}</li>
             <li>GP: {form.gerente || '—'}{form.arquiteto ? ` · Arquiteto: ${form.arquiteto}` : ''}</li>
-            <li>{form.atividades.filter(a => a.nome.trim()).length} atividades · {form.riscos.filter(r => r.descricao.trim()).length} riscos · {montarEquipe(form, dados.tecnicos).length} pessoas na equipe</li>
+            <li>{form.atividades.filter(a => a.nome.trim()).length} atividades · {form.riscos.filter(r => r.descricao.trim()).length} riscos · {montarEquipe(form, dados.tecnicos, false, dados.pmos).length} pessoas na equipe</li>
           </ul>
           <div className="msg info">{avisoInicial}</div>
         </Confirmacao>

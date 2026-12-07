@@ -120,7 +120,11 @@ export function Gantt(props: Props) {
                       <div className="gcel">
                         {filhos.length
                           ? <button type="button" className="tog" aria-expanded={aberto} aria-label="Mostrar subatividades"
-                              onClick={e => { e.stopPropagation(); setAbertos(s => ({ ...s, [a.codigo]: !s[a.codigo] })); }}>{aberto ? '▾' : '▸'}</button>
+                              onClick={e => { e.stopPropagation(); setAbertos(s => ({ ...s, [a.codigo]: !s[a.codigo] })); }}
+                              onKeyDown={e => e.stopPropagation()}>
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                                style={{ transform: aberto ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}><path d="M9 6l6 6-6 6" /></svg>
+                            </button>
                           : <span className="tog" />}
                         <span className="gcod">{a.codigo}</span>
                         <span className="gnome" title={a.nome}>{a.nome}</span>

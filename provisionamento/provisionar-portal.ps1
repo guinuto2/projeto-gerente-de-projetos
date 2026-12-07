@@ -26,10 +26,34 @@
   v3.93: coluna Descricao na biblioteca Wiki Tecnicos.
   v4.5: listas Portal Notificacoes e Portal Modelos, coluna UltimoStatusReport, biblioteca Portal Clientes
         e liberação de um órgão:  -Cliente trf1.jus.br -UsuariosCliente 'fiscal@trf1.jus.br,gestor@trf1.jus.br'
+  Áreas técnicas: especialidade em Portal Tecnicos, cadastros de comerciais e fabricantes,
+        projetos simplificados por área e Wikis independentes de Storage e Client; Servidores compartilha a Wiki VMware.
 
 .EXEMPLOS
-  # somente atualizar as opções de patrocinador em Portal Tecnicos (sem reprovisionar o site)
-  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteFuncoesPatrocinadores
+  # cria apenas as listas e bibliotecas das Wikis de Storage e Client, sem copiar conteúdo
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteWikisBUs
+
+  # somente as novas estruturas por área; não executa as rotinas de reparo ou carga de dados antigas
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteAreasTecnicas
+
+  # cria as listas administrativas e copia os usuários, sem retirar as funções antigas
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteCadastrosAdministrativos
+
+  # somente DEPOIS de atualizar e testar o front-end com as novas listas:
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -ConcluirSeparacaoFuncoes
+
+  # restringe somente o tipo dos projetos na lista original, sem alterar registros
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteTiposProjetos
+
+  # o mesmo que -FuncaoComoEspecialidade (separa PMO/patrocinadores, restringe a Função e tira a Especialidade)
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteFuncoesTecnicos
+
+  # a Função de Portal Tecnicos passa a ser a especialidade: separa PMO/patrocinadores, tira essas funções e
+  # "Gerente de projeto", copia a Especialidade técnica para a Função e remove a coluna Especialidade
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -FuncaoComoEspecialidade
+
+  # cadastra apenas os fabricantes da BU Storage; preserva categorias e registros existentes
+  .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>" -SomenteFabricantesStorage
 
   # só a estrutura (listas vazias)
   .\provisionar-portal.ps1 -SiteUrl "https://suaempresa.sharepoint.com/sites/TesteProjetos" -ClientId "<id do app PnP>"
@@ -55,10 +79,33 @@ param(
   # com leitura só para as pessoas informadas (e-mails separados por vírgula)
   [string] $Cliente = '',
   [string] $UsuariosCliente = '',
-  # Atualiza somente as opções da coluna Função em Portal Tecnicos.
-  [switch] $SomenteFuncoesPatrocinadores
+  # Modo legado, descontinuado para não reintroduzir funções administrativas.
+  [switch] $SomenteFuncoesPatrocinadores,
+  # Cria apenas as estruturas novas; mantém as listas e cadastros existentes.
+  [switch] $SomenteAreasTecnicas,
+  # Cria somente as listas e bibliotecas das Wikis de Storage e Client.
+  [switch] $SomenteWikisBUs,
+  # Cria Portal PMO e Portal Patrocinadores e copia os cadastros sem alterar a origem.
+  [switch] $SomenteCadastrosAdministrativos,
+  # Executar apenas após atualizar o front-end para ler as novas listas.
+  [switch] $ConcluirSeparacaoFuncoes,
+  # Restringe exclusivamente a coluna TipoProjeto da lista original.
+  [switch] $SomenteTiposProjetos,
+  # Restringe somente Funcao em Portal Tecnicos, sem reclassificar itens.
+  [switch] $SomenteFuncoesTecnicos,
+  # Popula exclusivamente Portal Fabricantes com os fabricantes da BU Storage.
+  [switch] $SomenteFabricantesStorage,
+  # Função de Portal Tecnicos = especialidade (VMware, Servidor, Client, Storage, Servidor/VMware); remove Especialidade técnica.
+  [switch] $FuncaoComoEspecialidade
 )
 $ErrorActionPreference = 'Stop'
+$modosIncrementais = @($SomenteAreasTecnicas, $SomenteWikisBUs, $SomenteCadastrosAdministrativos, $ConcluirSeparacaoFuncoes, $SomenteFuncoesPatrocinadores, $SomenteTiposProjetos, $SomenteFuncoesTecnicos, $SomenteFabricantesStorage, $FuncaoComoEspecialidade) | Where-Object { $_ }
+if (@($modosIncrementais).Count -gt 1 -or (@($modosIncrementais).Count -gt 0 -and ($Piloto -or $LimparGatesDuplicados -or $Cliente -or $UsuariosCliente -or $ArquivoDesignBuild))) {
+  throw 'Use apenas um modo incremental, sem os demais modos de provisionamento.'
+}
+if ($SomenteFuncoesPatrocinadores) {
+  throw 'Modo descontinuado. Use -SomenteCadastrosAdministrativos para criar e copiar os cadastros separados.'
+}
 Import-Module PnP.PowerShell
 Connect-PnPOnline -Url $SiteUrl -Interactive -ClientId $ClientId
 
@@ -66,7 +113,9 @@ $FASES = @('Iniciação', 'Planejamento', 'Execução', 'Monitoramento', 'Encerr
 $PASTAS = @('01 · Iniciação', '02 · Planejamento', '03 · Execução', '04 · Monitoramento e controle', '05 · Encerramento')
 $BIB = 'Documentos de Projetos'
 # Opções da coluna Função. O nome legado "Patrocinador" foi retirado.
-$FUNCOES_TECNICOS = [string[]]@('Técnico', 'Arquiteto', 'PMO', 'Patrocinador Geral', 'Patrocinador VMware', 'Gerente de projeto')
+$FUNCOES_TECNICOS = [string[]]@('VMware', 'Servidor', 'Client', 'Storage', 'Servidor/VMware')
+$FUNCOES_PATROCINADORES = [string[]]@('Patrocinador VMware', 'Patrocinador Geral')
+$FUNCOES_ADMIN = [string[]]@('PMO', 'Patrocinador VMware', 'Patrocinador Geral')
 
 function Lista([string]$Titulo, [string]$Url, [string]$Modelo = 'GenericList') {
   if (-not (Get-PnPList -Identity $Titulo -ErrorAction SilentlyContinue)) {
@@ -100,58 +149,46 @@ function Atualizar-Opcoes([string]$Lista, [string]$Interno, [string[]]$Opcoes) {
   Write-Host "  opções de ${Interno}: $($Opcoes -join ', ')" -ForegroundColor DarkGray
 }
 
-# Atualiza a coluna existente sem recriar a lista nem modificar os cadastros.
-function Atualizar-FuncoesPatrocinadores {
-  $listaTecnicos = 'Portal Tecnicos'
-  if (-not (Get-PnPList -Identity $listaTecnicos -ErrorAction SilentlyContinue)) {
-    throw "A lista '$listaTecnicos' não existe. Execute o provisionamento completo para criá-la."
+# A lista original fica reservada a implementações VMware e Omnissa.
+$TIPOS_PROJETOS_ORIGINAIS = [string[]]@('VMware', 'Omnissa')
+function Restringir-TiposProjetos {
+  $lista = 'Portal Projetos'
+  $campo = Get-PnPField -List $lista -Identity 'TipoProjeto' -ErrorAction Stop
+  [xml]$schema = $campo.SchemaXml
+  if ($schema.DocumentElement.GetAttribute('Type') -ne 'Choice') {
+    throw "A coluna TipoProjeto de '$lista' não é do tipo Choice. Nenhuma alteração foi feita."
   }
-  $campoFuncao = Get-PnPField -List $listaTecnicos -Identity 'Funcao' -ErrorAction Stop
-  if ($campoFuncao.TypeAsString -ne 'Choice') {
-    throw "A coluna Funcao de '$listaTecnicos' não é do tipo Choice. Nenhuma alteração foi realizada."
+  # Informa registros legados sem editar, excluir ou transferir itens e seus vínculos.
+  $legados = @(Get-PnPListItem -List $lista -PageSize 500 -Fields 'Codigo','TipoProjeto' | Where-Object {
+    [string]$_['TipoProjeto'] -notin $TIPOS_PROJETOS_ORIGINAIS
+  })
+  foreach ($item in $legados) {
+    Write-Warning "Projeto existente ID $($item.Id), código $($item['Codigo']), tipo '$($item['TipoProjeto'])': mantido sem alteração. Revise antes de editar seu cadastro."
   }
-
-  [xml]$esquema = $campoFuncao.SchemaXml
-  $no = $esquema.DocumentElement.SelectSingleNode('CHOICES')
-  if (-not $no) {
-    $no = $esquema.CreateElement('CHOICES')
-    [void]$esquema.DocumentElement.AppendChild($no)
-  }
+  $raiz = $schema.DocumentElement
+  $no = $raiz.SelectSingleNode('CHOICES')
+  if (-not $no) { $no = $schema.CreateElement('CHOICES'); [void]$raiz.AppendChild($no) }
   $no.RemoveAll()
-  foreach ($opcao in $FUNCOES_TECNICOS) {
-    $item = $esquema.CreateElement('CHOICE')
-    $item.InnerText = $opcao
-    [void]$no.AppendChild($item)
+  foreach ($tipo in $TIPOS_PROJETOS_ORIGINAIS) {
+    $opcao = $schema.CreateElement('CHOICE'); $opcao.InnerText = $tipo; [void]$no.AppendChild($opcao)
   }
-  # Preserva o preenchimento combinado: por exemplo, "PMO;Patrocinador Geral".
-  $esquema.DocumentElement.SetAttribute('FillInChoice', 'TRUE')
-  $padrao = $esquema.DocumentElement.SelectSingleNode('Default')
-  if ($padrao -and $padrao.InnerText.Trim() -eq 'Patrocinador') {
-    $padrao.InnerText = ''
-  }
-  $campoFuncao.SchemaXml = $esquema.OuterXml
-  $campoFuncao.Update()
+  $raiz.SetAttribute('FillInChoice', 'FALSE')
+  $padrao = $raiz.SelectSingleNode('Default')
+  if ($padrao -and $padrao.InnerText -and $padrao.InnerText -notin $TIPOS_PROJETOS_ORIGINAIS) { $padrao.InnerText = 'VMware' }
+  $campo.SchemaXml = $schema.OuterXml
+  $campo.Update()
   Invoke-PnPQuery
-
-  # Consulta novamente a configuração: em caso de falha, encerra com erro.
-  $campoConfirmacao = Get-PnPField -List $listaTecnicos -Identity 'Funcao' -ErrorAction Stop
-  [xml]$esquemaConfirmacao = $campoConfirmacao.SchemaXml
-  $opcoesGravadas = [string[]]@($esquemaConfirmacao.DocumentElement.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText })
-  if ($opcoesGravadas -contains 'Patrocinador') {
-    throw "A opção antiga 'Patrocinador' ainda existe na coluna Funcao. Confira as permissões e a configuração da coluna no SharePoint."
+  $confirmacao = Get-PnPField -List $lista -Identity 'TipoProjeto' -ErrorAction Stop
+  [xml]$final = $confirmacao.SchemaXml
+  $opcoes = @($final.DocumentElement.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText })
+  if ($opcoes.Count -ne 2 -or ($opcoes -join '|') -ne ($TIPOS_PROJETOS_ORIGINAIS -join '|') -or $final.DocumentElement.GetAttribute('FillInChoice') -ne 'FALSE') {
+    throw 'Não foi possível confirmar as opções restritas da coluna TipoProjeto.'
   }
-  foreach ($esperada in $FUNCOES_TECNICOS) {
-    if ($opcoesGravadas -notcontains $esperada) {
-      throw "A opção '$esperada' não foi persistida na coluna Funcao."
-    }
-  }
-  Write-Host "Portal Tecnicos: opção 'Patrocinador' removida; novos patrocinadores disponíveis." -ForegroundColor Green
-  Write-Host 'Cadastros que já tinham a função antiga NÃO foram reclassificados automaticamente.' -ForegroundColor Yellow
+  Write-Host 'Portal Projetos: somente VMware e Omnissa nas opções de Tipo.' -ForegroundColor Green
 }
 
-# Modo seguro: não provisiona outras listas, não cria usuários e não altera projetos.
-if ($SomenteFuncoesPatrocinadores) {
-  Atualizar-FuncoesPatrocinadores
+if ($SomenteTiposProjetos) {
+  Restringir-TiposProjetos
   return
 }
 
@@ -162,23 +199,444 @@ function Projeto([string]$L) {
 }
 function Titulo([string]$L, [string]$Rot) { Set-PnPField -List $L -Identity 'Title' -Values @{ Title = $Rot } | Out-Null }
 
+# ------------------------------------------------------------ novas estruturas por área técnica
+# A especialidade é independente de Funcao (papel/RBAC do portal).
+# Não reclassifica técnicos existentes nem preenche cadastros automaticamente.
+function CampoLookupArea([string]$L, [string]$N, [string]$Rot, [string]$Destino) {
+  if (Tem $L $N) { return }
+  $alvo = Get-PnPList -Identity $Destino -ErrorAction Stop
+  Add-PnPFieldFromXml -List $L -FieldXml "<Field Type='Lookup' DisplayName='$Rot' Name='$N' StaticName='$N' List='{$($alvo.Id)}' ShowField='Title' />" | Out-Null
+}
+
+function CampoAtivoArea([string]$L) {
+  if (Tem $L 'Ativo') { return }
+  Add-PnPFieldFromXml -List $L -FieldXml "<Field Type='Boolean' DisplayName='Ativo' Name='Ativo' StaticName='Ativo'><Default>1</Default></Field>" | Out-Null
+}
+
+function VisaoArea([string]$L, [string]$Nome, [string[]]$Campos) {
+  if (Get-PnPView -List $L -Identity $Nome -ErrorAction SilentlyContinue) { return }
+  Add-PnPView -List $L -Title $Nome -Fields $Campos -SetAsDefault | Out-Null
+}
+
+function ProjetoArea([string]$L, [string]$Url) {
+  Lista $L $Url
+  Titulo $L 'Nome do projeto'
+  # Identificação e fabricante: vínculos por ID com os cadastros compartilhados.
+  Campo $L 'Cliente' 'Cliente' 'Text'
+  # Vínculo com o cadastro de clientes (o texto Cliente continua com o nome, para leitura rápida na lista).
+  CampoLookupArea $L 'ClienteCadastro' 'Cliente (cadastro)' 'Portal Cadastro Clientes'
+  CampoLookupArea $L 'ResponsavelTecnico' 'Responsável pré-venda' 'Portal Tecnicos'
+  Set-PnPField -List $L -Identity 'ResponsavelTecnico' -Values @{ Title = 'Responsável pré-venda' } -ErrorAction SilentlyContinue | Out-Null
+  CampoLookupArea $L 'Comercial' 'Comercial' 'Portal Comerciais'
+  CampoLookupArea $L 'Fabricante' 'Fabricante' 'Portal Fabricantes'
+  # Projeto
+  Campo $L 'Descricao' 'Descrição' 'Note'
+  Campo $L 'SolucaoProposta' 'Solução proposta' 'Note'
+  # Situação e prazos (sem Gates, fases ou atividades do projeto de implementação).
+  Campo $L 'Status' 'Status' 'Choice' @('Aberto', 'Em andamento', 'Aguardando cliente', 'Aguardando fabricante', 'Concluído', 'Cancelado')
+  Campo $L 'Resultado' 'Resultado' 'Note'
+  CampoData $L 'DataAbertura' 'Data de abertura'
+  # Modified é a coluna nativa do SharePoint: a última atualização é automática.
+  CampoData $L 'Prazo' 'Prazo'
+  # Data do edital (licitações); em branco quando o projeto não tem edital.
+  CampoData $L 'DataEdital' 'Data do edital'
+  Campo $L 'ProximoMarco' 'Próximo marco' 'Text'
+  Campo $L 'Acompanhamento' 'Acompanhamento' 'Note'
+  VisaoArea $L 'Projetos por área' @('Cliente', 'ResponsavelTecnico', 'Comercial', 'Fabricante', 'LinkTitle', 'Descricao', 'SolucaoProposta', 'Status', 'Resultado', 'DataAbertura', 'Modified', 'Prazo', 'DataEdital', 'ProximoMarco', 'Acompanhamento')
+}
+
+# ------------------------------------------------------------ cadastros administrativos separados
+function Separar-PartesFuncao($Valor) {
+  # Mesmo conjunto de separadores utilizado pelo front-end para funções combinadas.
+  @($Valor | ForEach-Object { ([string]$_) -split '[,;|]+|(?<!Servidor)(?<!Servidores)/|/(?!(?:VMware)(?:$|[,;|/]))' -replace '^\s+|\s+$', '' } | Where-Object { $_ })
+}
+
+# Atualiza somente o esquema. Valores legados não são convertidos automaticamente.
+function Restringir-FuncoesTecnicos {
+  $L = 'Portal Tecnicos'
+  $campo = Get-PnPField -List $L -Identity 'Funcao' -ErrorAction Stop
+  [xml]$schema = $campo.SchemaXml
+  $raiz = $schema.DocumentElement
+  if ($raiz.GetAttribute('Type') -ne 'Choice') { throw 'A coluna Funcao deve ser Choice. Nenhuma alteração foi feita.' }
+  $itens = @(Get-PnPListItem -List $L -PageSize 500 -Fields 'Title','Funcao')
+  $admin = @($itens | Where-Object { @(Separar-PartesFuncao $_['Funcao'] | Where-Object { $_ -in $FUNCOES_ADMIN -or $_ -eq 'Patrocinador' }).Count -gt 0 })
+  if ($admin.Count) { throw 'Ainda existem cadastros administrativos em Portal Tecnicos. Confira as novas listas e execute -ConcluirSeparacaoFuncoes antes de restringir as opções.' }
+  foreach ($item in $itens) {
+    if ([string]$item['Funcao'] -notin $FUNCOES_TECNICOS) {
+      Write-Warning "Item $($item.Id) ($($item['Title'])) com função '$($item['Funcao'])': mantido. Selecione manualmente a especialidade correta."
+    }
+  }
+  $no = $raiz.SelectSingleNode('CHOICES')
+  if (-not $no) { $no = $schema.CreateElement('CHOICES'); [void]$raiz.AppendChild($no) }
+  $no.RemoveAll()
+  foreach ($funcao in $FUNCOES_TECNICOS) {
+    $c = $schema.CreateElement('CHOICE'); $c.InnerText = $funcao; [void]$no.AppendChild($c)
+  }
+  $raiz.SetAttribute('FillInChoice', 'FALSE')
+  $padrao = $raiz.SelectSingleNode('Default')
+  if ($padrao -and $padrao.InnerText -notin $FUNCOES_TECNICOS) { [void]$raiz.RemoveChild($padrao) }
+  $campo.SchemaXml = $schema.OuterXml
+  $campo.Update()
+  Invoke-PnPQuery
+  $confirmacao = Get-PnPField -List $L -Identity 'Funcao' -ErrorAction Stop
+  [xml]$final = $confirmacao.SchemaXml
+  $opcoes = @($final.DocumentElement.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText })
+  if (($opcoes -join '|') -cne ($FUNCOES_TECNICOS -join '|') -or $final.DocumentElement.GetAttribute('FillInChoice') -ne 'FALSE') {
+    throw 'Não foi possível confirmar as cinco opções da coluna Funcao.'
+  }
+  Write-Host 'Portal Tecnicos: VMware, Servidor, Client, Storage e Servidor/VMware.' -ForegroundColor Green
+}
+
+
+function Provisionar-CadastrosAdministrativos {
+  $L = 'Portal PMO'; Lista $L 'Lists/PortalPMO'; Titulo $L 'Nome'
+  Campo $L 'Email' 'E-mail' 'Text'
+  Campo $L 'Funcao' 'Função' 'Choice' @('PMO')
+  CampoAtivoArea $L
+  VisaoArea $L 'Cadastro de PMO' @('LinkTitle', 'Email', 'Funcao', 'Ativo')
+
+  $L = 'Portal Patrocinadores'; Lista $L 'Lists/PortalPatrocinadores'; Titulo $L 'Nome'
+  Campo $L 'Email' 'E-mail' 'Text'
+  if (-not (Tem $L 'Funcao')) {
+    # Uma pessoa pode acumular os dois papéis, sem duplicar o cadastro por e-mail.
+    Add-PnPFieldFromXml -List $L -FieldXml "<Field Type='MultiChoice' DisplayName='Função' Name='Funcao' StaticName='Funcao' FillInChoice='FALSE'><CHOICES><CHOICE>Patrocinador VMware</CHOICE><CHOICE>Patrocinador Geral</CHOICE></CHOICES></Field>" | Out-Null
+  }
+  CampoAtivoArea $L
+  VisaoArea $L 'Cadastro de patrocinadores' @('LinkTitle', 'Email', 'Funcao', 'Ativo')
+}
+
+function Conferir-CadastroAdministrativo([string]$L, $Origem, [string[]]$Papeis) {
+  $email = ([string]$Origem['Email']).Trim()
+  $nome = ([string]$Origem['Title']).Trim()
+  if (-not $email -or -not $nome) { throw "Cadastro administrativo sem nome/e-mail em Portal Tecnicos (item $($Origem.Id)). Corrija antes de migrar." }
+  $encontrados = @(Get-PnPListItem -List $L -PageSize 500 | Where-Object { ([string]$_['Email']).Trim() -eq $email })
+  if ($encontrados.Count -gt 1) { throw "Mais de um cadastro para '$email' em '$L'. Corrija antes de continuar." }
+  if ($encontrados.Count -eq 0) {
+    if ($L -eq 'Portal PMO') { $funcao = 'PMO' } else { $funcao = [string[]]$Papeis }
+    Add-PnPListItem -List $L -Values @{ Title = $nome; Email = $email; Funcao = $funcao; Ativo = [bool]$Origem['Ativo'] } -ErrorAction Stop | Out-Null
+    $encontrados = @(Get-PnPListItem -List $L -PageSize 500 | Where-Object { ([string]$_['Email']).Trim() -eq $email })
+  }
+  if ($encontrados.Count -ne 1) { throw "Não foi possível confirmar a cópia de '$email' em '$L'." }
+  $dest = $encontrados[0]
+  $papeisDestino = @(Separar-PartesFuncao $dest['Funcao'])
+  if (([string]$dest['Title']).Trim() -ne $nome -or [bool]$dest['Ativo'] -ne [bool]$Origem['Ativo'] -or @($Papeis | Where-Object { $_ -notin $papeisDestino }).Count -gt 0 -or @($papeisDestino | Where-Object { $_ -notin $Papeis }).Count -gt 0) {
+    throw "Conflito de cadastro para '$email' em '$L'. Confira nome, estado Ativo e funções. Nenhum registro de origem será retirado nesta execução."
+  }
+}
+
+function Migrar-CadastrosAdministrativos([switch]$RetirarOrigem) {
+  $L = 'Portal Tecnicos'
+  $lista = Get-PnPList -Identity $L -ErrorAction Stop
+  $campo = Get-PnPField -List $L -Identity 'Funcao' -ErrorAction Stop
+  if ($campo.TypeAsString -ne 'Choice') { throw 'A coluna Funcao de Portal Tecnicos deve ser Choice. Nenhuma origem será alterada.' }
+  [xml]$schemaInicial = $campo.SchemaXml
+  if (-not $schemaInicial.DocumentElement.SelectSingleNode('CHOICES')) { throw 'Esquema da coluna Funcao sem CHOICES.' }
+  $itens = @(Get-PnPListItem -List $L -PageSize 500)
+  $migracoes = @()
+  foreach ($it in $itens) {
+    $partes = @(Separar-PartesFuncao $it['Funcao'])
+    if ($partes -contains 'Patrocinador') { throw "Função legada Patrocinador no item $($it.Id). Defina Patrocinador VMware ou Patrocinador Geral antes da migração." }
+    $admin = @($FUNCOES_ADMIN | Where-Object { $_ -in $partes })
+    if (-not $admin.Count) { continue }
+    $tecnicas = @($partes | Where-Object { $_ -notin $FUNCOES_ADMIN })
+    $migracoes += [pscustomobject]@{ Item = $it; Administrativas = $admin; Tecnicas = $tecnicas }
+  }
+  # Não resolve ambiguidades de identidade automaticamente.
+  $duplicados = @($itens | Where-Object { ([string]$_['Email']).Trim() } | Group-Object { ([string]$_['Email']).Trim().ToLowerInvariant() } | Where-Object { $_.Count -gt 1 })
+  foreach ($g in $duplicados) {
+    if (@($migracoes | Where-Object { ([string]$_.Item['Email']).Trim() -eq $g.Name }).Count) { throw "E-mail duplicado em Portal Tecnicos: $($g.Name). Corrija antes de migrar." }
+  }
+  Provisionar-CadastrosAdministrativos
+  foreach ($m in $migracoes) {
+    if ($m.Administrativas -contains 'PMO') { Conferir-CadastroAdministrativo 'Portal PMO' $m.Item @('PMO') }
+    $pat = @($m.Administrativas | Where-Object { $_ -in $FUNCOES_PATROCINADORES })
+    if ($pat.Count) { Conferir-CadastroAdministrativo 'Portal Patrocinadores' $m.Item $pat }
+  }
+  if (-not $RetirarOrigem) {
+    Write-Host 'Cadastros administrativos copiados e conferidos. Portal Tecnicos permanece intacto.' -ForegroundColor Green
+    Write-Warning 'Atualize e teste o front-end para ler Portal PMO e Portal Patrocinadores antes de executar -ConcluirSeparacaoFuncoes.'
+    return
+  }
+
+  # Preserva IDs de técnicos com funções mistas e impede reciclar responsáveis vinculados por Lookup.
+  $idsRemover = @($migracoes | Where-Object { $_.Tecnicas.Count -eq 0 } | ForEach-Object { $_.Item.Id })
+  if ($idsRemover.Count) {
+    foreach ($outra in @(Get-PnPList)) {
+      foreach ($f in @(Get-PnPField -List $outra.Id | Where-Object { $_.TypeAsString -in @('Lookup','LookupMulti') })) {
+        [xml]$xml = $f.SchemaXml
+        $alvo = $xml.DocumentElement.GetAttribute('List').Trim('{}')
+        if ($alvo -ne [string]$lista.Id) { continue }
+        foreach ($reg in @(Get-PnPListItem -List $outra.Id -PageSize 500 -Fields $f.InternalName)) {
+          foreach ($v in @($reg[$f.InternalName])) {
+            if ($v -and $v.LookupId -in $idsRemover) { throw "O técnico ID $($v.LookupId) está vinculado a '$($outra.Title)' (item $($reg.Id)). Revise o vínculo antes de concluir a separação." }
+          }
+        }
+      }
+    }
+  }
+  foreach ($m in $migracoes) {
+    if ($m.Tecnicas.Count) {
+      Set-PnPListItem -List $L -Identity $m.Item.Id -Values @{ Funcao = ($m.Tecnicas -join ';') } -ErrorAction Stop | Out-Null
+    } else {
+      # Lixeira, não exclusão definitiva. A cópia já foi confirmada pelo e-mail.
+      Remove-PnPListItem -List $L -Identity $m.Item.Id -Recycle -Force -ErrorAction Stop | Out-Null
+    }
+  }
+  # A separação mantém os registros técnicos, mas restringe as opções futuras.
+  Restringir-FuncoesTecnicos
+  Write-Host 'Separação concluída. Cadastros administrativos separados e opções técnicas restringidas.' -ForegroundColor Green
+}
+
+if ($SomenteCadastrosAdministrativos -or $ConcluirSeparacaoFuncoes) {
+  Migrar-CadastrosAdministrativos -RetirarOrigem:$ConcluirSeparacaoFuncoes
+  return
+}
+
+# Função = especialidade. Ordem: (1) separa PMO/patrocinadores para Portal PMO e Portal Patrocinadores e restringe as
+# opções de Funcao às especialidades (tira PMO, patrocinadores e "Gerente de projeto"); (2) copia a Especialidade técnica
+# para a Funcao de quem ainda não tem uma especialidade; (3) remove a coluna Especialidade só se tudo conferir.
+# Cadastros só de PMO/patrocinador vão para a lixeira depois da cópia confirmada (como em -ConcluirSeparacaoFuncoes);
+# nenhum técnico é excluído e quem ficar sem especialidade é listado para correção manual.
+$MAPA_ESPECIALIDADE = @{ 'Servidores/VMware' = 'Servidor/VMware'; 'Servidor/VMware' = 'Servidor/VMware'; 'Servidores' = 'Servidor'; 'Servidor' = 'Servidor'; 'VMware' = 'VMware'; 'Storage' = 'Storage'; 'Client' = 'Client' }
+function Unificar-FuncaoEspecialidade {
+  $L = 'Portal Tecnicos'
+  if (-not (Get-PnPList -Identity $L -ErrorAction SilentlyContinue)) { throw "A lista '$L' não existe." }
+  Write-Host 'Etapa 1/3: separando PMO e patrocinadores e restringindo as opções de Função...' -ForegroundColor Cyan
+  try { Migrar-CadastrosAdministrativos -RetirarOrigem }
+  catch {
+    Write-Warning "PMO/patrocinadores ainda não puderam sair de Portal Tecnicos: $($_.Exception.Message)"
+    Write-Warning 'Corrija o item indicado e rode o script de novo. A remoção da Especialidade continua.'
+  }
+  $temEspecialidade = Tem $L 'Especialidade'
+  Write-Host 'Etapa 2/3: copiando a especialidade para a Função...' -ForegroundColor Cyan
+  $campos = @('Title', 'Funcao'); if ($temEspecialidade) { $campos += 'Especialidade' }
+  $itens = @(Get-PnPListItem -List $L -PageSize 500 -Fields $campos)
+  $conflitos = @(); $semEspecialidade = @(); $copiados = 0
+  foreach ($it in $itens) {
+    $funcao = ([string]$it['Funcao']).Trim()
+    $esp = if ($temEspecialidade) { ([string]$it['Especialidade']).Trim() } else { '' }
+    $alvo = if ($esp -and $MAPA_ESPECIALIDADE.ContainsKey($esp)) { $MAPA_ESPECIALIDADE[$esp] } else { '' }
+    $partes = @(Separar-PartesFuncao $funcao)
+    if ($partes.Count -and @($partes | Where-Object { $_ -notin $FUNCOES_TECNICOS }).Count -eq 0) {
+      if ($alvo -and $alvo -notin $partes) { $conflitos += "Item $($it.Id) ($($it['Title'])): Função '$funcao' x Especialidade '$esp'" }
+      continue
+    }
+    if ($alvo) {
+      Set-PnPListItem -List $L -Identity $it.Id -Values @{ Funcao = $alvo } -ErrorAction Stop | Out-Null
+      $copiados++
+    } else {
+      $semEspecialidade += "Item $($it.Id) ($($it['Title'])): função atual '$funcao'"
+    }
+  }
+  Write-Host "Especialidade copiada para a Função em $copiados técnico(s)." -ForegroundColor Green
+  foreach ($x in $semEspecialidade) { Write-Warning "Sem especialidade: $x. Escolha a Função (VMware, Servidor, Client, Storage ou Servidor/VMware) na lista." }
+  if (-not $temEspecialidade) { Write-Host 'A coluna Especialidade técnica não existe; nada a remover.' -ForegroundColor Green; return }
+  # Função e Especialidade diferentes: vale a Função (é ela a especialidade daqui para frente)
+  foreach ($x in $conflitos) { Write-Warning "Mantida a Função (diferente da Especialidade): $x" }
+  # confere de novo: quem não tinha especialidade na Função precisa ter recebido a da coluna Especialidade
+  $pendentes = @(Get-PnPListItem -List $L -PageSize 500 -Fields 'Title','Funcao','Especialidade' | Where-Object {
+    $e = ([string]$_['Especialidade']).Trim(); $f = @(Separar-PartesFuncao $_['Funcao'])
+    $e -and $MAPA_ESPECIALIDADE.ContainsKey($e) -and (-not $f.Count -or @($f | Where-Object { $_ -notin $FUNCOES_TECNICOS }).Count -gt 0)
+  })
+  if ($pendentes.Count) { throw "Conferência falhou em $($pendentes.Count) técnico(s); a coluna Especialidade foi mantida." }
+  Write-Host 'Etapa 3/3: removendo a coluna Especialidade técnica...' -ForegroundColor Cyan
+  Remove-PnPField -List $L -Identity 'Especialidade' -Force -ErrorAction Stop
+  Write-Host 'Portal Tecnicos: a Função agora é a especialidade. Coluna Especialidade técnica removida.' -ForegroundColor Green
+}
+
+if ($FuncaoComoEspecialidade -or $SomenteFuncoesTecnicos) {
+  Unificar-FuncaoEspecialidade
+  return
+}
+
+# Carga incremental do cadastro de fabricantes. Não altera o esquema das listas.
+function Cadastrar-FabricantesStorage {
+  $L = 'Portal Fabricantes'
+  Write-Host "Cadastrando fabricantes Storage em $SiteUrl / $L ..." -ForegroundColor Cyan
+  $listaFabricantes = Get-PnPList -Identity $L -ErrorAction Stop
+  Write-Host "Lista encontrada: $($listaFabricantes.Title) (ID $($listaFabricantes.Id))"
+  $campo = Get-PnPField -List $L -Identity 'TipoFabricante' -ErrorAction Stop
+  $ativo = Get-PnPField -List $L -Identity 'Ativo' -ErrorAction Stop
+  [xml]$schema = $campo.SchemaXml
+  $opcoes = @($schema.DocumentElement.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText })
+  if ($campo.TypeAsString -ne 'MultiChoice' -or $ativo.TypeAsString -ne 'Boolean' -or 'Storage' -notin $opcoes) {
+    throw "O cadastro '$L' não possui a estrutura esperada. Nenhum fabricante foi alterado."
+  }
+  $fabricantes = @('Dell', 'Lenovo', 'IBM', 'Hitachi', 'Commvault', 'Infinidat', 'Brocade', 'Huawei', 'Veeam', 'HPE', 'NetApp', 'Pure Storage')
+  $itens = @(Get-PnPListItem -List $L -PageSize 500 -Fields 'Title','TipoFabricante','Ativo' -ErrorAction Stop)
+  # Valida duplicidades e valores antes de efetuar qualquer gravação.
+  $plano = @()
+  foreach ($nome in $fabricantes) {
+    $encontrados = @($itens | Where-Object { ([string]$_['Title']).Trim() -eq $nome })
+    if ($encontrados.Count -gt 1) { throw "Fabricante duplicado: '$nome'. Revise o cadastro antes de continuar. Nenhum fabricante foi alterado." }
+    if ($encontrados.Count -eq 0) {
+      $plano += [pscustomobject]@{ Nome = $nome; Item = $null; Tipos = [string[]]@('Storage') }
+      continue
+    }
+    $item = $encontrados[0]
+    $tipos = [string[]]@($item['TipoFabricante'] | Where-Object { $_ -and ([string]$_).Trim() })
+    if ('Storage' -in $tipos) { continue }
+    if (@($tipos | Where-Object { $_ -notin $opcoes }).Count -gt 0) {
+      throw "Fabricante '$nome' possui categorias fora do esquema. Revise o cadastro. Nenhum fabricante foi alterado."
+    }
+    $plano += [pscustomobject]@{ Nome = $nome; Item = $item; Tipos = [string[]](@($tipos) + @('Storage')) }
+  }
+  $criados = 0; $atualizados = 0
+  foreach ($acao in $plano) {
+    try {
+      if ($null -eq $acao.Item) {
+        $gravado = Add-PnPListItem -List $L -Values @{ Title = $acao.Nome; TipoFabricante = [string[]]$acao.Tipos; Ativo = $true } -ErrorAction Stop
+        if (-not $gravado -or -not $gravado.Id) { throw 'A inclusão não retornou o ID do item.' }
+        $id = $gravado.Id
+      } else {
+        # Preserva ID, nome, estado Ativo e categorias anteriores, inclusive vínculos Lookup.
+        $id = $acao.Item.Id
+        Set-PnPListItem -List $L -Identity $id -Values @{ TipoFabricante = [string[]]$acao.Tipos } -ErrorAction Stop | Out-Null
+      }
+      $conferido = Get-PnPListItem -List $L -Id $id -Fields 'Title','TipoFabricante','Ativo' -ErrorAction Stop
+      $tiposGravados = @($conferido['TipoFabricante'])
+      if (([string]$conferido['Title']).Trim() -ne $acao.Nome -or @($acao.Tipos | Where-Object { $_ -notin $tiposGravados }).Count -gt 0) {
+        throw 'A leitura do item não confirmou o nome e todas as categorias esperadas.'
+      }
+      if ($null -eq $acao.Item) {
+        if ($conferido['Ativo'] -ne $true) { throw 'A leitura não confirmou o novo fabricante como ativo.' }
+        $criados++
+        Write-Host "Criado e confirmado: $($acao.Nome) (ID $id)" -ForegroundColor Green
+      } else {
+        $atualizados++
+        Write-Host "Categoria Storage confirmada: $($acao.Nome) (ID $id)" -ForegroundColor Green
+      }
+    } catch {
+      throw "Falha ao cadastrar/conferir '$($acao.Nome)' em '$SiteUrl': $($_.Exception.Message). Confirmados até agora: $criados novos e $atualizados atualizados. É seguro repetir o modo incremental após corrigir a causa."
+    }
+  }
+  # Nova leitura do servidor: não depende da visão atual da lista nem do retorno dos cmdlets de gravação.
+  $final = @(Get-PnPListItem -List $L -PageSize 500 -Fields 'Title','TipoFabricante','Ativo' -ErrorAction Stop)
+  $confirmados = 0
+  foreach ($nome in $fabricantes) {
+    $registros = @($final | Where-Object { ([string]$_['Title']).Trim() -eq $nome })
+    if ($registros.Count -ne 1 -or 'Storage' -notin @($registros[0]['TipoFabricante'])) {
+      Write-Warning "Não confirmado ou duplicado: $nome"
+      continue
+    }
+    $confirmados++
+    $registro = $registros[0]
+    Write-Host "  $nome | ID $($registro.Id) | $(@($registro['TipoFabricante']) -join ', ') | Ativo: $($registro['Ativo'])"
+    if ($registro['Ativo'] -ne $true) { Write-Warning "'$nome' está inativo; o estado existente foi preservado." }
+  }
+  if ($confirmados -ne $fabricantes.Count) { throw "Conferência incompleta: $confirmados de $($fabricantes.Count) fabricantes com Storage. Confira os avisos acima." }
+  Write-Host "Fabricantes Storage: $confirmados/$($fabricantes.Count) confirmados no SharePoint ($criados novos, $atualizados atualizados, $($fabricantes.Count - $plano.Count) existentes)." -ForegroundColor Green
+}
+
+if ($SomenteFabricantesStorage) {
+  Cadastrar-FabricantesStorage
+  return
+}
+
+# Chave de comparação do nome do cliente: sem acento, sem pontuação, minúsculas e espaços simples
+# (o mesmo critério do portal, em src/services/storage.ts).
+function ChaveCliente([string]$v) {
+  $n = ([string]$v).Normalize([Text.NormalizationForm]::FormD)
+  $sb = New-Object Text.StringBuilder
+  foreach ($ch in $n.ToCharArray()) { if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($ch) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($ch) } }
+  return (($sb.ToString().ToLowerInvariant() -replace '[^a-z0-9]+', ' ').Trim())
+}
+
+# Liga os projetos que só têm o nome do cliente (texto) ao cadastro: acha pelo nome ou cria o cliente.
+# Idempotente: projetos já vinculados não são tocados; nenhum item é excluído.
+function Vincular-ClientesProjetos([string]$L) {
+  if (-not (Get-PnPList -Identity $L -ErrorAction SilentlyContinue) -or -not (Tem $L 'ClienteCadastro')) { return }
+  $C = 'Portal Cadastro Clientes'
+  $mapa = @{}
+  foreach ($c in @(Get-PnPListItem -List $C -PageSize 500 -Fields 'Title')) { $k = ChaveCliente $c['Title']; if ($k -and -not $mapa.ContainsKey($k)) { $mapa[$k] = $c.Id } }
+  $criados = 0; $vinculados = 0
+  foreach ($it in @(Get-PnPListItem -List $L -PageSize 500 -Fields 'Cliente', 'ClienteCadastro')) {
+    if ($it['ClienteCadastro']) { continue }
+    $nome = ([string]$it['Cliente']).Trim()
+    $k = ChaveCliente $nome
+    if (-not $k) { continue }
+    if (-not $mapa.ContainsKey($k)) {
+      $novo = Add-PnPListItem -List $C -Values @{ Title = $nome; Ativo = $true } -ErrorAction Stop
+      $mapa[$k] = $novo.Id; $criados++
+    }
+    Set-PnPListItem -List $L -Identity $it.Id -Values @{ ClienteCadastro = $mapa[$k] } -UpdateType SystemUpdate -ErrorAction Stop | Out-Null
+    $vinculados++
+  }
+  if ($vinculados) { Write-Host "${L}: $vinculados projeto(s) vinculado(s) ao cadastro de clientes ($criados cliente(s) novo(s))." -ForegroundColor Green }
+}
+
+# Servidores utiliza a Wiki original VMware. Não copia conteúdo, não altera permissões e não exclui estruturas antigas.
+function Provisionar-WikisBUs {
+  foreach ($area in @('Storage', 'Client')) {
+    $L = "Portal Wiki $area"; Lista $L "Lists/PortalWiki$area"; Titulo $L 'Título'
+    Campo $L 'DocId' 'Identificador' 'Text'
+    Campo $L 'Descricao' 'Descrição' 'Note'
+    Campo $L 'Conteudo' 'Conteúdo (JSON)' 'Note'
+    Campo $L 'Excluido' 'Excluído' 'Boolean'
+    Campo $L 'AtualizadoPor' 'Atualizado por' 'Text'
+    $bib = "Wiki $area"; Lista $bib "Wiki$area" 'DocumentLibrary'
+    Campo $bib 'Descricao' 'Descrição' 'Note'
+  }
+  Write-Host 'Wikis Storage e Client prontas. Servidores usa Portal Wiki e Wiki Tecnicos. Conteudo existente preservado.' -ForegroundColor Green
+}
+if ($SomenteWikisBUs) {
+  Provisionar-WikisBUs
+  return
+}
+
+function Provisionar-AreasTecnicas {
+  if (-not (Get-PnPList -Identity 'Portal Tecnicos' -ErrorAction SilentlyContinue)) {
+    throw "A lista 'Portal Tecnicos' não existe. Execute primeiro o provisionamento completo."
+  }
+  Provisionar-CadastrosAdministrativos
+  # A especialidade fica na própria coluna Funcao de Portal Tecnicos: tira PMO/patrocinadores/Gerente de projeto
+  # das opções e remove a coluna Especialidade técnica (copiando o valor para a Função antes).
+  Unificar-FuncaoEspecialidade
+
+  # Comerciais para preenchimento pela equipe; fabricantes Storage com carga inicial incremental.
+  $L = 'Portal Comerciais'; Lista $L 'Lists/PortalComerciais'; Titulo $L 'Nome do comercial'
+  Campo $L 'Email' 'E-mail' 'Text'
+  CampoAtivoArea $L
+  VisaoArea $L 'Cadastro de comerciais' @('LinkTitle', 'Email', 'Ativo')
+
+  $L = 'Portal Fabricantes'; Lista $L 'Lists/PortalFabricantes'; Titulo $L 'Nome do fabricante'
+  if (-not (Tem $L 'TipoFabricante')) {
+    # Um fabricante pode atuar em mais de uma área, por exemplo Servidores e Storage.
+    Add-PnPFieldFromXml -List $L -FieldXml "<Field Type='MultiChoice' DisplayName='Tipo de fabricante' Name='TipoFabricante' StaticName='TipoFabricante' FillInChoice='FALSE'><CHOICES><CHOICE>VMware</CHOICE><CHOICE>Storage</CHOICE><CHOICE>Client</CHOICE><CHOICE>Servidores</CHOICE></CHOICES></Field>" | Out-Null
+  }
+  CampoAtivoArea $L
+  VisaoArea $L 'Cadastro de fabricantes' @('LinkTitle', 'TipoFabricante', 'Ativo')
+  Cadastrar-FabricantesStorage
+
+  # Cadastro de clientes compartilhado pelas áreas: cada projeto aponta para um cliente (lookup ClienteCadastro).
+  $L = 'Portal Cadastro Clientes'; Lista $L 'Lists/PortalCadastroClientes'; Titulo $L 'Nome do cliente'
+  Campo $L 'Sigla' 'Sigla' 'Text'
+  CampoAtivoArea $L
+  VisaoArea $L 'Cadastro de clientes' @('LinkTitle', 'Sigla', 'Ativo')
+
+  # A lista Portal Projetos (implementações atuais) e todas as listas relacionadas permanecem intactas.
+  ProjetoArea 'Portal Projetos Storage' 'Lists/PortalProjetosStorage'
+  ProjetoArea 'Portal Projetos Client' 'Lists/PortalProjetosClient'
+  ProjetoArea 'Portal Projetos Servidores' 'Lists/PortalProjetosServidores'
+  foreach ($area in @('Portal Projetos Storage', 'Portal Projetos Client', 'Portal Projetos Servidores')) { Vincular-ClientesProjetos $area }
+
+  Provisionar-WikisBUs
+  Write-Host 'Estruturas por área técnica prontas. Fabricantes Storage conferidos. Preencha as especialidades, os comerciais e as demais categorias de fabricantes.' -ForegroundColor Green
+}
+
+# Modo incremental: nenhuma migração, reparo de Gates ou carga de dados do provisionamento original.
+if ($SomenteAreasTecnicas) {
+  Restringir-TiposProjetos
+  Provisionar-AreasTecnicas
+  return
+}
+
 # ------------------------------------------------------------ Portal Projetos
 $L = 'Portal Projetos'; Lista $L 'Lists/PortalProjetos'; Titulo $L 'Nome do projeto'
 Campo $L 'Codigo' 'Código' 'Text'
 Campo $L 'Cliente' 'Cliente' 'Text'
-$TIPOS = @('VMware', 'Omnissa', 'Client', 'Storage', 'Servidores', 'Backup', 'Rede')
-Campo $L 'TipoProjeto' 'Tipo' 'Choice' $TIPOS
-# v3.14: atualiza as opções da coluna existente e troca "VMware / EUC" por "VMware" nos projetos gravados
-# (troca as opções editando o esquema da coluna; não interrompe o script se falhar)
-try {
-  Atualizar-Opcoes $L 'TipoProjeto' $TIPOS
-  foreach ($it in (Get-PnPListItem -List $L -PageSize 500 | Where-Object { [string]$_['TipoProjeto'] -eq 'VMware / EUC' })) {
-    Set-PnPListItem -List $L -Identity $it.Id -Values @{ TipoProjeto = 'VMware' } | Out-Null
-    Write-Host "  tipo do projeto $($it['Codigo']) atualizado para VMware" -ForegroundColor Green
-  }
-} catch {
-  Write-Warning "Não foi possível atualizar as opções da coluna Tipo: $($_.Exception.Message). O restante do script continua."
-}
+Campo $L 'TipoProjeto' 'Tipo' 'Choice' $TIPOS_PROJETOS_ORIGINAIS
+Restringir-TiposProjetos
 Campo $L 'Fase' 'Fase' 'Choice' $FASES
 Campo $L 'Farol' 'Farol' 'Choice' @('Verde', 'Amarelo', 'Vermelho')
 Campo $L 'Situacao' 'Situação do cadastro' 'Choice' @('Rascunho', 'Em aprovação', 'Ativo', 'Encerrado')
@@ -365,8 +823,7 @@ Campo $L 'Impacto' 'Impacto / observação' 'Note'
 $L = 'Portal Tecnicos'; Lista $L 'Lists/PortalTecnicos'; Titulo $L 'Nome'
 Campo $L 'Email' 'E-mail' 'Text'
 Campo $L 'Funcao' 'Função' 'Choice' $FUNCOES_TECNICOS
-# Atualiza também a coluna já existente e verifica se o valor legado saiu.
-Atualizar-FuncoesPatrocinadores
+# As opções antigas (PMO, patrocinadores, Gerente de projeto) e a Especialidade técnica saem em Provisionar-AreasTecnicas, logo abaixo.
 Campo $L 'Ativo' 'Ativo' 'Boolean'
 # cadastro inicial: inclui só quem ainda não está na lista (compara pelo e-mail)
 $TECNICOS = @(
@@ -376,11 +833,25 @@ $TECNICOS = @(
   @{ Nome = 'Leonardo Costa';   Email = 'leonardo.costa@systechtecnologia.com.br' }
 )
 $jaCadastrados = @(Get-PnPListItem -List $L -PageSize 500 | ForEach-Object { ([string]$_['Email']).Trim().ToLower() })
+foreach ($cadastro in @('Portal PMO', 'Portal Patrocinadores')) {
+  if (Get-PnPList -Identity $cadastro -ErrorAction SilentlyContinue) {
+    $jaCadastrados += @(Get-PnPListItem -List $cadastro -PageSize 500 | ForEach-Object { ([string]$_['Email']).Trim().ToLower() })
+  }
+}
 foreach ($t in $TECNICOS) {
   if ($jaCadastrados -contains $t.Email.ToLower()) { continue }
-  Add-PnPListItem -List $L -Values @{ Title = $t.Nome; Email = $t.Email; Funcao = 'Técnico'; Ativo = $true } | Out-Null
+  # Não presume a área de atuação dos profissionais. Mantém o valor legado apenas se ainda permitido.
+  [xml]$esquemaFuncao = (Get-PnPField -List $L -Identity 'Funcao').SchemaXml
+  $opcoesFuncao = @($esquemaFuncao.DocumentElement.SelectNodes('CHOICES/CHOICE') | ForEach-Object { $_.InnerText })
+  $valores = @{ Title = $t.Nome; Email = $t.Email; Ativo = $true }
+  if ('Técnico' -in $opcoesFuncao) { $valores['Funcao'] = 'Técnico' }
+  else { Write-Warning "Defina manualmente a função de $($t.Nome); cadastro inicial sem classificação técnica."; $valores['Funcao'] = '' }
+  Add-PnPListItem -List $L -Values $valores | Out-Null
   Write-Host "  técnico cadastrado: $($t.Nome) <$($t.Email)>" -ForegroundColor Green
 }
+
+# Provisionamento completo: cria também as novas estruturas, após Portal Tecnicos.
+Provisionar-AreasTecnicas
 
 # ------------------------------------------------------------ Portal Historico (log de mudanças por projeto)
 $L = 'Portal Historico'; Lista $L 'Lists/PortalHistorico'; Titulo $L 'Resumo'
@@ -493,6 +964,7 @@ $D = { param($s) if ($s) { [datetime]::ParseExact($s, 'yyyy-MM-dd', $null).AddHo
 $J = { param($a) if ($a) { ($a -join "`n") } else { '' } }
 
 foreach ($p in $json.projetos) {
+  if ([string]$p.tipo -notin $TIPOS_PROJETOS_ORIGINAIS) { throw "Tipo de projeto do piloto não permitido: $($p.tipo)." }
   $existe = Get-PnPListItem -List 'Portal Projetos' -Query "<View><Query><Where><Eq><FieldRef Name='Codigo'/><Value Type='Text'>$($p.codigo)</Value></Eq></Where></Query></View>"
   if ($existe) { Write-Host "Projeto $($p.codigo) já existe; dados do piloto não reinseridos." -ForegroundColor Yellow; continue }
   Write-Host "Inserindo $($p.codigo)..." -ForegroundColor Cyan

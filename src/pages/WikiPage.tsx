@@ -1,6 +1,8 @@
+import { areaDoPapel, type AreaTecnica } from '../lib/areasTecnicas';
+import { ehTecnicoImplementacao } from '../lib/permissoes';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ARQUIVOS_LOCAIS, DESCRICAO_ARQUIVO, FABRICANTES, docParaTexto, juntarDocumentos, nomeCorreto, textoParaSecoes, tipoArquivo, urlLocal, type ArquivoWiki, type Fabricante, type Modelo, type ModeloSalvo } from '../lib/wiki';
+import { ARQUIVOS_LOCAIS, DESCRICAO_ARQUIVO, FABRICANTES, areaWiki, fabricantesWikiArea, bibliotecaWikiArea, docParaTexto, juntarDocumentos, nomeCorreto, textoParaSecoes, tipoArquivo, urlLocal, type ArquivoWiki, type Fabricante, type Modelo, type ModeloSalvo } from '../lib/wiki';
 import { usePortal } from '../state/PortalContext';
 import { useToast } from '../state/ToastContext';
 import { usePapel } from '../state/PapelContext';
@@ -80,19 +82,28 @@ ${m.secoes.map(s => `<h2>${esc(s.titulo)}</h2>${s.itens.map(i => {
 
 /** Wiki do técnico: documentos modelo e sites importantes dos fabricantes. */
 export function WikiPage() {
-  const toast = useToast();
   const { papel } = usePapel();
+  const area = areaDoPapel(papel);
+  if (!area && !ehTecnicoImplementacao(papel)) return <main className="main"><Mensagem tipo="info">A Wiki é exclusiva do perfil Técnico.</Mensagem></main>;
+  const wiki = areaWiki(area);
+  return <WikiConteudo key={wiki || 'VMware'} area={wiki} />;
+}
+
+function WikiConteudo({ area }: { area?: AreaTecnica }) {
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const { fonte } = usePortal();
-  const [arquivos, setArquivos] = useState<ArquivoWiki[]>(ARQUIVOS_LOCAIS);
+  const { fonte, cadastrosStorage } = usePortal();
+  const catalogo = useMemo(() => area ? fabricantesWikiArea(area, cadastrosStorage?.fabricantes || []) : FABRICANTES, [area, cadastrosStorage]);
+  const idsFabricantes = catalogo.map(f => f.id).join(',');
+  const [arquivos, setArquivos] = useState<ArquivoWiki[]>(area ? [] : ARQUIVOS_LOCAIS);
   const [noSharePoint, setNoSharePoint] = useState(false);
   const carregarArquivos = () => {
     if (!fonte.arquivosWiki) return Promise.resolve();
-    return fonte.arquivosWiki().then(l => {
+    return fonte.arquivosWiki(area).then(l => {
       if (!l) return;   // biblioteca ainda não criada: ficam os arquivos que vêm com o portal
       setNoSharePoint(true);
       // a descrição digitada por quem enviou tem prioridade sobre a descrição padrão
-      setArquivos(l.map(a => { const nome = nomeCorreto(a.nome); return { ...a, nome, descricao: a.descricao || DESCRICAO_ARQUIVO[nome] || 'Arquivo da pasta da equipe técnica.', local: false }; }));
+      setArquivos(l.map(a => { const nome = area ? a.nome : nomeCorreto(a.nome); return { ...a, nome, descricao: a.descricao || (!area && DESCRICAO_ARQUIVO[nome]) || 'Arquivo da pasta da equipe técnica.', local: false }; }));
     }).catch(() => undefined);
   };
   useEffect(() => { carregarArquivos(); }, [fonte]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,23 +111,23 @@ export function WikiPage() {
   const [comprovacoes, setComprovacoes] = useState<Record<string, ArquivoWiki[]>>({});
   const carregarComprovacoes = () => {
     if (!fonte.comprovacoesWiki) return Promise.resolve();
-    return fonte.comprovacoesWiki(FABRICANTES.map(f => f.id)).then(r => {
+    return fonte.comprovacoesWiki(catalogo.map(f => f.id), area).then(r => {
       if (!r) return;
       const out: Record<string, ArquivoWiki[]> = {};
       for (const [fid, l] of Object.entries(r)) out[fid] = l.map(a => ({ ...a, descricao: a.tipo === 'pasta' ? '' : a.descricao || 'Documento de comprovação para editais.', local: false }));
-      setComprovacoes(out);
+      setComprovacoes(anterior => ({ ...anterior, ...out }));
     }).catch(() => undefined);
   };
-  useEffect(() => { carregarComprovacoes(); }, [fonte]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { carregarComprovacoes(); }, [fonte, idsFabricantes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [destinoInicial, setDestinoInicial] = useState('');
   const [adicionando, setAdicionando] = useState(false);
   const [salvos, setSalvos] = useState<ModeloSalvo[] | null | undefined>(undefined);
-  const carregarDocs = () => { (fonte.wikiDocs ? fonte.wikiDocs() : Promise.resolve(null)).then(setSalvos).catch(() => setSalvos(null)); };
+  const carregarDocs = () => { (fonte.wikiDocs ? fonte.wikiDocs(area) : Promise.resolve(null)).then(setSalvos).catch(() => setSalvos(null)); };
   useEffect(carregarDocs, [fonte]); // eslint-disable-line react-hooks/exhaustive-deps
-  const docs = useMemo(() => juntarDocumentos(salvos || null), [salvos]);
+  const docs = useMemo(() => area ? (salvos || []).filter(d => !d.excluido) : juntarDocumentos(salvos || null), [salvos, area]);
   /** edição: o técnico edita os documentos (precisa da lista "Portal Wiki" no modo conectado) */
-  const podeEditar = papel === 'Técnico';
-  const gravavel = !!fonte.salvarWikiDoc && salvos !== null;
+  const podeEditar = true;
+  const gravavel = !!fonte.salvarWikiDoc && salvos != null;
   const [editando, setEditando] = useState<ModeloSalvo | 'novo' | null>(null);
   const [busca, setBusca] = useState('');
   /** com termo digitado, a área principal mostra os resultados; ao abrir um, mostra o documento (com o termo marcado) */
@@ -127,7 +138,7 @@ export function WikiPage() {
   const segmento: Segmento = (sel ? tipo : params.get('seg') || 'fab') as Segmento;
   const abrirSegmento = (sg: Segmento) => { setEditando(null); setEmResultado(true); setParams({ seg: sg }, { replace: true }); };
   const modelo = tipo === 'modelo' ? docs.find(m => m.id === id) : undefined;
-  const fab = tipo === 'fab' ? FABRICANTES.find(f => f.id === id) : undefined;
+  const fab = tipo === 'fab' ? catalogo.find(f => f.id === id) : undefined;
   const arquivo = tipo === 'arq' ? arquivos.find(a => a.nome === decodeURIComponent(sel.slice(4))) : undefined;
   const abrir = (v: string) => setParams({ item: v }, { replace: true });
   /** abre o fabricante já na aba de comprovação para editais */
@@ -139,17 +150,14 @@ export function WikiPage() {
   const confere = (...t: string[]) => !q || normal(t.join(' ')).includes(q);
   const modelos = useMemo(() => docs.filter(m => confere(m.titulo, m.descricao, ...m.secoes.map(s => `${s.titulo} ${s.itens.join(' ')}`))), [q, docs]); // eslint-disable-line react-hooks/exhaustive-deps
   const arquivosFiltrados = useMemo(() => arquivos.filter(a => confere(a.nome, a.descricao, tipoArquivo(a.nome).rotulo)), [q, arquivos]); // eslint-disable-line react-hooks/exhaustive-deps
-  const comprovFiltradas = useMemo(() => FABRICANTES.flatMap(f => (comprovacoes[f.id] || []).filter(a => a.tipo !== 'pasta' && confere(a.nome, a.descricao, f.nome, a.pasta || '', 'comprovação edital')).map(a => ({ f, a }))), [q, comprovacoes]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fabricantes = useMemo(() => FABRICANTES.filter(f => confere(f.nome, f.sigla, f.descricao, ...f.dicas, ...f.sites.map(s => `${s.titulo} ${s.descricao}`)) || (!!q && comprovFiltradas.some(x => x.f.id === f.id))), [q, comprovFiltradas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const comprovFiltradas = useMemo(() => catalogo.flatMap(f => (comprovacoes[f.id] || []).filter(a => a.tipo !== 'pasta' && confere(a.nome, a.descricao, f.nome, a.pasta || '', 'comprovação edital')).map(a => ({ f, a }))), [q, comprovacoes, catalogo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fabricantes = useMemo(() => catalogo.filter(f => confere(f.nome, f.sigla, f.descricao, ...f.dicas, ...f.sites.map(s => `${s.titulo} ${s.descricao}`)) || (!!q && comprovFiltradas.some(x => x.f.id === f.id))), [q, comprovFiltradas, catalogo]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (papel !== 'Técnico') return (
-    <main className="main"><Mensagem tipo="info">A Wiki é exclusiva do perfil Técnico.</Mensagem></main>
-  );
   return (
     <main className="main">
       <div>
         <div className="migalha"><Link to="/">Central Systech</Link> › Wiki</div>
-        <h1 className="ptit" style={{ marginTop: 8 }}>Wiki</h1>
+        <h1 className="ptit" style={{ marginTop: 8 }}>Wiki{area ? ` · BU ${area}` : ''}</h1>
       </div>
       <div className="wiki">
         <aside className="card wikiLado" aria-label="Conteúdo da Wiki">
@@ -208,7 +216,7 @@ export function WikiPage() {
               aoConfirmar={async () => {
                 setExcluindoOcupado(true); setExcluindoErro('');
                 try {
-                  await fonte.excluirItemWiki!(item.id!);
+                  await fonte.excluirItemWiki!(item.id!, area);
                   // a pasta aberta (ou uma de cima dela) foi excluída: volta para onde ela estava
                   const aberta = params.get('pasta') || '';
                   if (item.tipo === 'pasta' && (aberta === rel || aberta.startsWith(rel + '/'))) abrirComprovacao(fid, item.pasta || '');
@@ -228,8 +236,8 @@ export function WikiPage() {
             aoExcluir={() => { setExcluindoItem(editandoItem); setEditandoItem(null); }}
             aoSalvar={async (nome, descricao) => {
               const { fid, item } = editandoItem;
-              if (nome !== item.nome) await fonte.renomearItemWiki!(item.id!, nome);
-              if (item.tipo !== 'pasta' && descricao !== (item.descricao === 'Documento de comprovação para editais.' ? '' : item.descricao)) await fonte.descreverItemWiki!(item.id!, descricao);
+              if (nome !== item.nome) await fonte.renomearItemWiki!(item.id!, nome, area);
+              if (item.tipo !== 'pasta' && descricao !== (item.descricao === 'Documento de comprovação para editais.' ? '' : item.descricao)) await fonte.descreverItemWiki!(item.id!, descricao, area);
               // pasta renomeada: se ela (ou uma de dentro) estava aberta, acompanha o novo nome
               if (item.tipo === 'pasta' && nome !== item.nome) {
                 const antigo = item.pasta ? `${item.pasta}/${item.nome}` : item.nome, novo = item.pasta ? `${item.pasta}/${nome}` : nome;
@@ -240,19 +248,19 @@ export function WikiPage() {
             }} />
         )}
         {adicionando && (
-          <AdicionarWiki arquivos={arquivos} comprovacoes={comprovacoes} destinoInicial={destinoInicial} podeEnviar={noSharePoint && !!fonte.enviarArquivoWiki} piloto={fonte.modo === 'piloto'}
+          <AdicionarWiki catalogo={catalogo} arquivos={arquivos} comprovacoes={comprovacoes} destinoInicial={destinoInicial} podeEnviar={noSharePoint && !!fonte.enviarArquivoWiki} piloto={fonte.modo === 'piloto'}
             aoFechar={() => { setAdicionando(false); setDestinoInicial(''); }}
             aoDocumento={() => { setAdicionando(false); setDestinoInicial(''); setEditando('novo'); setEmResultado(true); }}
             aoEnviar={async (arq, descricao, pasta) => {
-              await fonte.enviarArquivoWiki!(arq, descricao, pasta);
+              await fonte.enviarArquivoWiki!(arq, descricao, pasta, area);
               setAdicionando(false); setDestinoInicial(''); setEmResultado(true);
               if (pasta) {
                 const [, fid, ...sub] = pasta.split('/');
                 await carregarComprovacoes(); abrirComprovacao(fid, sub.join('/'));
-                toast(`“${arq.name}” adicionado à comprovação para editais (${FABRICANTES.find(f => f.id === fid)?.nome}).`);
+                toast(`“${arq.name}” adicionado à comprovação para editais (${catalogo.find(f => f.id === fid)?.nome}).`);
               } else {
                 await carregarArquivos(); abrir(`arq:${encodeURIComponent(arq.name)}`);
-                toast(`“${arq.name}” enviado para a biblioteca Wiki Tecnicos.`);
+                toast(`“${arq.name}” enviado para a biblioteca ${bibliotecaWikiArea(area)}.`);
               }
             }} />
         )}
@@ -296,7 +304,7 @@ export function WikiPage() {
             <EditorDoc inicial={editando === 'novo' ? null : editando} gravavel={gravavel} piloto={fonte.modo === 'piloto'}
               aoCancelar={() => setEditando(null)}
               aoSalvar={async d => {
-                await fonte.salvarWikiDoc!(d); toast(d.excluido ? 'Documento excluído.' : 'Documento salvo.');
+                await fonte.salvarWikiDoc!(d, area); toast(d.excluido ? 'Documento excluído.' : 'Documento salvo.');
                 setEditando(null); carregarDocs(); if (!d.excluido) abrir(`modelo:${d.id}`); else abrir(`modelo:${docs.find(x => x.id !== d.id)?.id || ''}`);
               }} />
           )}
@@ -308,15 +316,15 @@ export function WikiPage() {
             aoAdicionar={() => { const p = params.get('pasta') || ''; setDestinoInicial(`Comprovacoes/${fab.id}${p ? '/' + p : ''}`); setAdicionando(true); }}
             aoCriarPasta={async nome => {
               const p = params.get('pasta') || '';
-              await fonte.criarPastaWiki!(`Comprovacoes/${fab.id}/${p ? p + '/' : ''}${nome}`);
+              await fonte.criarPastaWiki!(`Comprovacoes/${fab.id}/${p ? p + '/' : ''}${nome}`, area);
               await carregarComprovacoes(); toast(`Pasta “${nome}” criada.`);
             }}
             aoEditar={item => setEditandoItem({ fid: fab.id, item })}
-            aoBaixar={a => baixarArquivo(a, fonte).catch(e => toast((e as Error).message))} />}
-          {!editando && arquivo && <VerArquivo a={arquivo} noSharePoint={noSharePoint} />}
+            aoBaixar={a => baixarArquivo(a, fonte, area).catch(e => toast((e as Error).message))} />}
+          {!editando && arquivo && <VerArquivo area={area} a={arquivo} noSharePoint={noSharePoint} />}
           {!editando && !modelo && !fab && !arquivo && (
             <VisaoSegmento segmento={segmento} fabricantes={fabricantes} documentos={modelos} arquivos={arquivosFiltrados} filtrando={!!q}
-              aoAbrir={v => { setEmResultado(true); abrir(v); }} aoBaixar={a => baixarArquivo(a, fonte).catch(e => toast((e as Error).message))} />
+              aoAbrir={v => { setEmResultado(true); abrir(v); }} aoBaixar={a => baixarArquivo(a, fonte, area).catch(e => toast((e as Error).message))} />
           )}
           </>)}
         </section>
@@ -401,6 +409,7 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
         </div>
       )}
       {(!comAbas || aba === 'links') && <>
+      {!f.sites.length && <p className="sub">Nenhum link cadastrado para este fabricante.</p>}
       {/* links agrupados (portal do parceiro, certificações, ferramentas, suporte); sem grupo = "Sites importantes" */}
       {Array.from(new Set(f.sites.map(x => x.grupo || 'Sites importantes'))).map(g => (
         <div key={g} className="wikiGrupoSites">
@@ -452,7 +461,7 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
               {erroPasta && <span className="dica" style={{ color: '#9A2E12', flexBasis: '100%' }}>{erroPasta}</span>}
             </div>
           )}
-          {!noSharePoint && <p className="sub" style={{ fontSize: 12.5 }}>Os documentos ficam no SharePoint (biblioteca Wiki Tecnicos): disponíveis com o portal conectado.</p>}
+          {!noSharePoint && <p className="sub" style={{ fontSize: 12.5 }}>Os documentos ficam no SharePoint (biblioteca da Wiki): disponíveis com o portal conectado.</p>}
           {naPasta.length ? (
             <div className="twrap">
               <table className="tbl wikiTabela">
@@ -502,21 +511,21 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
 const tamanhoLegivel = (b?: number) => (b === undefined ? '' : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`);
 
 /** Painel de um arquivo da pasta: descrição, tamanho, baixar (e prévia do texto, se for .txt). */
-function VerArquivo({ a, noSharePoint }: { a: ArquivoWiki; noSharePoint: boolean }) {
+function VerArquivo({ a, noSharePoint, area }: { a: ArquivoWiki; noSharePoint: boolean; area?: AreaTecnica }) {
   const { fonte } = usePortal();
   const toast = useToast();
   const t = tipoArquivo(a.nome);
   const [baixando, setBaixando] = useState(false);
   const [texto, setTexto] = useState<string | null>(null);
   const ehTexto = /\.txt$/i.test(a.nome);
-  const conteudo = () => blobDoArquivo(a, fonte);
+  const conteudo = () => blobDoArquivo(a, fonte, area);
   useEffect(() => {
     setTexto(null);
     if (ehTexto) conteudo().then(b => b.text()).then(setTexto).catch(() => setTexto(''));
   }, [a.nome]); // eslint-disable-line react-hooks/exhaustive-deps
   const baixar = async () => {
     setBaixando(true);
-    try { await baixarArquivo(a, fonte); } catch (e) { toast((e as Error).message); }
+    try { await baixarArquivo(a, fonte, area); } catch (e) { toast((e as Error).message); }
     finally { setBaixando(false); }
   };
   return (
@@ -537,7 +546,7 @@ function VerArquivo({ a, noSharePoint }: { a: ArquivoWiki; noSharePoint: boolean
       </div>
       <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--medio)' }}>{a.descricao}</p>
       {ehTexto && (texto === null ? <p className="sub">Carregando o conteúdo…</p> : texto && <pre className="wikiTexto">{texto}</pre>)}
-      <p className="sub" style={{ fontSize: 12 }}>{noSharePoint ? 'Arquivo da biblioteca "Wiki Tecnicos" do SharePoint.' : 'Cópia do arquivo que vem junto com o portal.'}</p>
+      <p className="sub" style={{ fontSize: 12 }}>{noSharePoint ? 'Arquivo da biblioteca da Wiki do SharePoint.' : 'Cópia do arquivo que vem junto com o portal.'}</p>
     </>
   );
 }
@@ -571,7 +580,7 @@ function EditorDoc({ inicial, gravavel, piloto, aoSalvar, aoCancelar }: { inicia
           <button type="button" className="btn pq pri" disabled={salvando || !gravavel} onClick={() => gravar()}>{salvando ? 'Salvando…' : 'Salvar'}</button>
         </div>
       </div>
-      {!gravavel && <Mensagem tipo="info">Para salvar edições, rode o script provisionar-portal.ps1 (sem -Piloto): ele cria a lista "Portal Wiki" no SharePoint.</Mensagem>}
+      {!gravavel && <Mensagem tipo="info">Para salvar edições, rode o script provisionar-portal.ps1 (para as BUs, use -SomenteWikisBUs): ele cria a lista de documentos da Wiki no SharePoint.</Mensagem>}
       {piloto && <p className="sub" style={{ fontSize: 12 }}>Modo piloto: as edições ficam só neste navegador.</p>}
       <div className="fg2">
         <label className="campo">Título *<input className="ctl" value={titulo} onChange={e => setTitulo(e.target.value)} /></label>
@@ -603,8 +612,8 @@ function EditorDoc({ inicial, gravavel, piloto, aoSalvar, aoCancelar }: { inicia
 }
 
 /** Janela "+ Adicionar à Wiki": o técnico escolhe entre um documento (texto) e um arquivo (enviado ao SharePoint). */
-function AdicionarWiki({ arquivos, comprovacoes, destinoInicial = '', podeEnviar, piloto, aoFechar, aoDocumento, aoEnviar }: {
-  arquivos: ArquivoWiki[]; comprovacoes: Record<string, ArquivoWiki[]>; destinoInicial?: string; podeEnviar: boolean; piloto: boolean;
+function AdicionarWiki({ catalogo, arquivos, comprovacoes, destinoInicial = '', podeEnviar, piloto, aoFechar, aoDocumento, aoEnviar }: {
+  catalogo: Fabricante[]; arquivos: ArquivoWiki[]; comprovacoes: Record<string, ArquivoWiki[]>; destinoInicial?: string; podeEnviar: boolean; piloto: boolean;
   aoFechar: () => void; aoDocumento: () => void; aoEnviar: (a: File, descricao: string, pasta: string) => Promise<void>;
 }) {
   const [modo, setModo] = useState<'escolha' | 'arquivo'>(destinoInicial ? 'arquivo' : 'escolha');
@@ -642,21 +651,21 @@ function AdicionarWiki({ arquivos, comprovacoes, destinoInicial = '', podeEnviar
               <button type="button" className="wikiOpcao" onClick={() => setModo('arquivo')}>
                 <span className="wikiOpcaoIco" aria-hidden="true">📎</span>
                 <b>Arquivo</b>
-                <span className="sub">Word, Excel, PDF, PowerPoint… Vai para a biblioteca “Wiki Tecnicos” do SharePoint: em “Arquivos” ou na comprovação para editais de um fabricante.</span>
+                <span className="sub">Word, Excel, PDF, PowerPoint… Vai para a biblioteca da Wiki do SharePoint: em “Arquivos” ou na comprovação para editais de um fabricante.</span>
               </button>
             </div>
             <div className="linha" style={{ justifyContent: 'flex-end', marginTop: 14 }}><button type="button" className="btn" onClick={aoFechar}>Cancelar</button></div>
           </>
         ) : (
           <>
-            {!podeEnviar && <Mensagem tipo="info">{piloto ? 'No modo piloto não há SharePoint: o envio de arquivos funciona com o portal conectado.' : 'A biblioteca “Wiki Tecnicos” ainda não existe: rode o script provisionar-portal.ps1 (sem -Piloto).'}</Mensagem>}
+            {!podeEnviar && <Mensagem tipo="info">{piloto ? 'No modo piloto não há SharePoint: o envio de arquivos funciona com o portal conectado.' : 'A biblioteca da Wiki ainda não existe: rode o script provisionar-portal.ps1 (para as BUs, use -SomenteWikisBUs).'}</Mensagem>}
             <label className="campo" style={{ marginTop: 10 }}>Onde guardar
               <select className="ctl" value={destino} disabled={enviando} onChange={e => { setDestino(e.target.value); setSubstituir(false); }}>
                 <option value="">Arquivos da Wiki</option>
                 <optgroup label="Comprovação para editais">
-                  {FABRICANTES.map(f => <option key={f.id} value={`Comprovacoes/${f.id}`}>{f.nome}</option>)}
+                  {catalogo.map(f => <option key={f.id} value={`Comprovacoes/${f.id}`}>{f.nome}</option>)}
                   {/* subpastas do fabricante */}
-                  {FABRICANTES.flatMap(f => (comprovacoes[f.id] || []).filter(a => a.tipo === 'pasta').map(a => {
+                  {catalogo.flatMap(f => (comprovacoes[f.id] || []).filter(a => a.tipo === 'pasta').map(a => {
                     const rel = a.pasta ? `${a.pasta}/${a.nome}` : a.nome;
                     return <option key={f.id + rel} value={`Comprovacoes/${f.id}/${rel}`}>{[f.nome, ...rel.split('/')].join(' › ')}</option>;
                   }))}
@@ -692,12 +701,13 @@ function AdicionarWiki({ arquivos, comprovacoes, destinoInicial = '', podeEnviar
 }
 
 /** Conteúdo de um arquivo da Wiki: da biblioteca do SharePoint ou da cópia que vem com o portal. */
-async function blobDoArquivo(a: ArquivoWiki, fonte: ReturnType<typeof usePortal>['fonte']): Promise<Blob> {
-  if (!a.local && a.id && fonte.baixarArquivoWiki) return fonte.baixarArquivoWiki(a.id);
+async function blobDoArquivo(a: ArquivoWiki, fonte: ReturnType<typeof usePortal>['fonte'], area?: AreaTecnica): Promise<Blob> {
+  if (!a.local && a.id && fonte.baixarArquivoWiki) return fonte.baixarArquivoWiki(a.id, area);
+  if (area) throw new Error('Arquivo indisponível na biblioteca desta BU.');
   const r = await fetch(urlLocal(a.arquivo || a.nome)); if (!r.ok) throw new Error('Arquivo não encontrado.'); return r.blob();
 }
-async function baixarArquivo(a: ArquivoWiki, fonte: ReturnType<typeof usePortal>['fonte']) {
-  const url = URL.createObjectURL(await blobDoArquivo(a, fonte));
+async function baixarArquivo(a: ArquivoWiki, fonte: ReturnType<typeof usePortal>['fonte'], area?: AreaTecnica) {
+  const url = URL.createObjectURL(await blobDoArquivo(a, fonte, area));
   const el = document.createElement('a'); el.href = url; el.download = a.nome; el.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -711,7 +721,7 @@ function VisaoSegmento({ segmento, fabricantes, documentos, arquivos, filtrando,
   const resumo = {
     fab: 'Sites oficiais de suporte, downloads, documentação e compatibilidade de cada fabricante.',
     modelo: 'Textos da equipe técnica: qualificações, questionamentos, procedimentos e requisitos.',
-    arq: 'Planilhas, modelos e instruções da equipe técnica, guardados na biblioteca “Wiki Tecnicos” do SharePoint.'
+    arq: 'Planilhas, modelos e instruções da equipe técnica, guardados na biblioteca da Wiki do SharePoint.'
   }[segmento];
   const n = { fab: fabricantes.length, modelo: documentos.length, arq: arquivos.length }[segmento];
   return (

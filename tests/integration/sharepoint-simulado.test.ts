@@ -13,10 +13,13 @@ const auth = {
 } as unknown as Autenticador;
 
 type Item = { id: string; fields: Record<string, unknown>; lastModifiedDateTime?: string; lastModifiedBy?: unknown };
-function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean } = {}) {
+function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean; cadastrosSeparados?: boolean } = {}) {
   const fonte = new FonteSharePoint(cfg, auth);
   const eventos: { metodo: string; url: string; dados?: unknown }[] = [];
   const listas = Object.entries(LISTAS).map(([chave, displayName]) => ({ id: chave, displayName }));
+  if (opcoes.cadastrosSeparados) listas.push(
+    { id: 'tecnicos', displayName: 'Portal Tecnicos' }, { id: 'pmos', displayName: 'Portal PMO' }, { id: 'patrocinadores', displayName: 'Portal Patrocinadores' }
+  );
   const projeto: Item = { id: '11', fields: {
     Codigo: 'EXEMPLO-01', Title: 'Projeto exemplo', Cliente: 'Cliente Exemplo', Situacao: 'Ativo',
     Fase: 'Execução', DataInicio: '2026-05-11T12:00:00Z', DataTerminoBaseline: '2026-05-30T12:00:00Z',
@@ -47,6 +50,9 @@ function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean
       if (url.endsWith('/lists?$select=id,displayName')) return listas;
       if (url.includes('/columns?$select=name')) return [{ name: 'Predecessoras' }, { name: 'Lancada' }, { name: 'HorasPlanejadas' }];
       if (url.includes('/drives?$select=id,name,webUrl')) return [{ id: 'drive-1', name: cfg.biblioteca, webUrl: 'https://tenant.example/documentos' }];
+      if (url.includes('/lists/tecnicos/items?')) return [{ id: '1', fields: { Title: 'Técnico', Email: 'tec@exemplo.com', Funcao: 'Técnico', Ativo: true } }];
+      if (url.includes('/lists/pmos/items?')) return [{ id: '1', fields: { Title: 'Gerente', Email: 'pmo@exemplo.com', Funcao: 'PMO', Ativo: true } }];
+      if (url.includes('/lists/patrocinadores/items?')) return [{ id: '1', fields: { Title: 'Patrocinador', Email: 'pat@exemplo.com', Funcao: ['Patrocinador VMware', 'Patrocinador Geral'], Ativo: true } }, { id: '2', fields: { Title: 'Inativo', Email: 'inativo@exemplo.com', Funcao: ['Patrocinador Geral'], Ativo: false } }];
       if (url.includes('/lists/projetos/items?')) return [projeto];
       if (url.includes('/lists/atividades/items?')) return [atividade];
       if (url.includes('/lists/gates/items?')) return gates;
@@ -177,4 +183,17 @@ test('SharePoint recebe status, percentual e lançamento do histórico na criaç
     assert.equal(campos.Percentual, 100);
     assert.equal(campos.Lancada, true);
   }
+});
+
+
+test('FonteSharePoint lê três cadastros separados e converte escolha múltipla dos patrocinadores', async () => {
+  const { fonte } = simularSharePoint({ cadastrosSeparados: true });
+  const d = await fonte.carregar();
+  assert.deepEqual(d.tecnicos.map(t => t.email), ['tec@exemplo.com']);
+  assert.deepEqual(d.pmos?.map(t => t.email), ['pmo@exemplo.com']);
+  assert.equal(d.patrocinadores?.[0].funcao, 'Patrocinador VMware;Patrocinador Geral');
+  assert.equal(d.patrocinadores?.[1].ativo, false);
+  const semListas = await simularSharePoint().fonte.carregar();
+  assert.deepEqual(semListas.pmos, []);
+  assert.deepEqual(semListas.patrocinadores, []);
 });
