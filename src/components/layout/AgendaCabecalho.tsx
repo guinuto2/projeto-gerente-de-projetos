@@ -17,7 +17,7 @@ function rotuloDia(diaIso: string, hoje: string): string {
  * Agenda do Outlook/Teams de quem está logado, no cabeçalho: hoje ou os próximos 7 dias.
  * A leitura automática não abre janela de permissão; se faltar, mostra o botão "Conectar agenda".
  */
-export function AgendaCabecalho() {
+export function AgendaCabecalho({ mostrarAtividade = true }: { mostrarAtividade?: boolean } = {}) {
   const { agenda, hoje, fonte } = usePortal();
   const navegar = useNavigate();
   const [aberto, setAberto] = useState(false);
@@ -116,7 +116,7 @@ export function AgendaCabecalho() {
                         {situacao === 'andamento' && <span className="agendaEstado emAndamento">Em andamento</span>}
                         {e.local && <span className="agendaLocal">{e.local}</span>}
                         <span className="agendaLinks">
-                          {e.atividade && <button type="button" className="linkBtn" onClick={() => { setAberto(false); navegar(`/atualizar?item=${encodeURIComponent(e.atividade!)}`); }}>Ver atividade</button>}
+                          {mostrarAtividade && e.atividade && <button type="button" className="linkBtn" onClick={() => { setAberto(false); navegar(`/atualizar?item=${encodeURIComponent(e.atividade!)}`); }}>Ver atividade</button>}
                           {e.linkTeams && (situacao === 'futuro'
                             ? <a href={e.linkTeams} target="_blank" rel="noopener noreferrer" onClick={clique => { if (situacaoEventoAgenda(e) !== 'futuro') { clique.preventDefault(); setAgora(new Date()); } }}>Entrar no Teams</a>
                             : <span className="agendaLinkIndisponivel">Teams · horário já iniciado</span>)}

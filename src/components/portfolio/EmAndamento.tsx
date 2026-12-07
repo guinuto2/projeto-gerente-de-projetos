@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { Link } from 'react-router-dom';
 import type { Atividade } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
@@ -25,7 +26,7 @@ export function EmAndamento() {
     const lista = dados.atividades[p.codigo] || [];
     return lista.filter(a => {
       if (!a.pai || !aberta(a)) return false;
-      if (papel === 'Técnico' && !lancadaParaTecnico(a)) return false;   // técnico não vê tarefa não lançada
+      if (ehTecnicoImplementacao(papel) && !lancadaParaTecnico(a)) return false;   // técnico não vê tarefa não lançada
       if (a.termino && a.termino < hoje) return false;   // atrasadas aparecem na seção "Atividades atrasadas"
       return noPeriodo(a) || a.status === 'Em andamento' || a.status === 'Bloqueado';
     }).map(a => ({ a, cod: p.codigo, equipe: p.equipe }));
@@ -37,14 +38,14 @@ export function EmAndamento() {
   return (
     <section className="card pad">
       <div className="linha" style={{ alignItems: 'baseline' }}>
-        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas em andamento agora' : 'Em andamento agora'}</h2>
+        <h2 className="h3">{ehTecnicoImplementacao(papel) ? 'Tarefas em andamento agora' : 'Em andamento agora'}</h2>
         {itens.length > 0 && <span className="cnt">{itens.length}</span>}
       </div>
       <div className="lista" style={{ marginTop: 10 }}>
         {itens.slice(0, MAXIMO).map(({ a, cod, equipe }) => (
           <Link key={cod + a.codigo} to={`/projeto/${encodeURIComponent(cod)}/cronograma`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
             <div className="projTopo"><span className="projTag">{cod}</span><Selo valor={a.status} cores={SELO_STATUS} /></div>
-            <div className="mTit">{papel === 'Técnico' ? a.nome : `${a.codigo} · ${a.nome}`}</div>
+            <div className="mTit">{ehTecnicoImplementacao(papel) ? a.nome : `${a.codigo} · ${a.nome}`}</div>
             <div className="sub" style={{ marginTop: 4 }}>
               {a.inicio === hoje && <span className="hojeTag">começa hoje</span>}
               {(a.responsavel && equipe.find(m => m.email.toLowerCase() === a.responsavel!.toLowerCase())?.nome) || a.equipe} · {a.percentual}% · {a.inicio === a.termino ? `em ${dm(a.termino)}` : `até ${dm(a.termino)}`}
@@ -52,7 +53,7 @@ export function EmAndamento() {
           </Link>
         ))}
         {!itens.length && <div className="sub">Nenhuma tarefa em andamento hoje.</div>}
-        {papel !== 'Técnico' && pode('atualizarAtividade') && <Link to="/atualizar" className="atalhoAtualizar">Abrir Atualizar status</Link>}
+        {!ehTecnicoImplementacao(papel) && pode('atualizarAtividade') && <Link to="/atualizar" className="atalhoAtualizar">Abrir Atualizar status</Link>}
         {itens.length > MAXIMO && <Link to="/cronogramas" className="sub" style={{ display: 'block', paddingTop: 8 }}>Ver todas ({itens.length}) nos cronogramas →</Link>}
       </div>
     </section>

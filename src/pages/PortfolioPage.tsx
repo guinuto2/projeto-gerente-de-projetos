@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../lib/permissoes';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePortal } from '../state/PortalContext';
@@ -54,7 +55,7 @@ export function PortfolioPage() {
           <section className="colMain" aria-label="Projetos">
             {papel !== 'Cliente' && (
               <div className="portfolioBarra">
-                {papel !== 'Técnico' ? <Chips rotulo="Filtrar por fase" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} /> : <h2 className="h2">Projetos</h2>}
+                {!ehTecnicoImplementacao(papel) ? <Chips rotulo="Filtrar por fase" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} /> : <h2 className="h2">Projetos</h2>}
                 <label className="portfolioBusca">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                   <input type="search" data-busca="" placeholder="Código, nome, cliente ou GP" aria-label="Buscar projeto"
@@ -69,7 +70,7 @@ export function PortfolioPage() {
               : <div className="grid2">{visiveis.map(p => <CardProjeto key={p.codigo} projeto={p} />)}</div>}
             {!visiveis.length && (
               <Vazio>
-                {papel === 'Técnico' && !projetos.length
+                {ehTecnicoImplementacao(papel) && !projetos.length
                   ? <>Você ({identidade.nome || 'conta sem nome'}) ainda não está na equipe de nenhum projeto.</>
                   : <>{dados.projetos.length ? 'Nenhum projeto com esse filtro.' : 'Nenhum projeto cadastrado ainda.'}
                     {pode('criarProjeto') && <><br /><br /><Link className="btn pri" to="/novo">Cadastrar projeto</Link></>}</>}
@@ -80,7 +81,7 @@ export function PortfolioPage() {
           </section>
           {papel !== 'Cliente' && (
           <aside className="aside">
-              {papel !== 'Técnico' && <ProximosMarcos />}
+              {!ehTecnicoImplementacao(papel) && <ProximosMarcos />}
               <EmAndamento />
               {!ehPatrocinador(papel) && <AtividadesAtrasadas />}   {/* atrasos: só PMO e técnicos (cada técnico vê os dele) */}
             </aside>

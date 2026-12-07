@@ -1,3 +1,4 @@
+import { areaDoPapel, prefixoArea } from './lib/areasTecnicas';
 import { useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { TelaInicial } from './components/layout/TelaInicial';
@@ -5,8 +6,9 @@ import { entradaSolicitada, solicitarEntrada } from './lib/acessoInicial';
 import { modoPiloto } from './config/config';
 import { ToastProvider } from './state/ToastContext';
 import { PortalProvider } from './state/PortalContext';
-import { PapelProvider } from './state/PapelContext';
+import { PapelProvider, usePapel } from './state/PapelContext';
 import { Cabecalho } from './components/layout/Cabecalho';
+
 import { PortfolioPage } from './pages/PortfolioPage';
 import { ProjetoPage } from './pages/ProjetoPage';
 import { NovoProjetoPage } from './pages/NovoProjetoPage';
@@ -14,6 +16,13 @@ import { EditarProjetoPage } from './pages/EditarProjetoPage';
 import { AtualizacaoPage } from './pages/AtualizacaoPage';
 import { CronogramasPage } from './pages/CronogramasPage';
 import { FinanceiroPage } from './pages/FinanceiroPage';
+
+import { AreaTecnicaPage } from './pages/AreaTecnicaPage';
+import { NovoProjetoStorage } from './components/storage/NovoProjetoStorage';
+import { PainelStoragePage } from './pages/PainelStoragePage';
+import { ProjetosStoragePage } from './pages/ProjetosStoragePage';
+import { EquipeStoragePage } from './pages/EquipeStoragePage';
+import { ClientesStoragePage } from './pages/ClientesStoragePage';
 import { WikiPage } from './pages/WikiPage';
 
 /**
@@ -33,6 +42,31 @@ export default function App() {
       <PortalProvider>
         <HashRouter>
           <Cabecalho />
+          <RotasPortal />
+        </HashRouter>
+      </PortalProvider>
+      </PapelProvider>
+    </ToastProvider>
+  );
+}
+
+function RotasPortal() {
+  const { papel } = usePapel();
+  const area = areaDoPapel(papel);
+  if (area) {
+    const prefixo = prefixoArea(area);
+    return <Routes key={area}>
+      <Route path="/" element={<PainelStoragePage area={area} />} />
+      <Route path={`${prefixo}/projetos`} element={<ProjetosStoragePage area={area} />} />
+      <Route path={`${prefixo}/equipe`} element={<EquipeStoragePage area={area} />} />
+      <Route path={`${prefixo}/clientes`} element={<ClientesStoragePage area={area} />} />
+      <Route path={`${prefixo}/wiki`} element={<WikiPage />} />
+      <Route path={`${prefixo}/historico`} element={<AreaTecnicaPage />} />
+      <Route path={`${prefixo}/novo`} element={<NovoProjetoStorage area={area} />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>;
+  }
+  return (
           <Routes>
             <Route path="/" element={<PortfolioPage />} />
             <Route path="/projeto/:codigo" element={<ProjetoPage />} />
@@ -45,9 +79,5 @@ export default function App() {
             <Route path="/wiki" element={<WikiPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </HashRouter>
-      </PortalProvider>
-      </PapelProvider>
-    </ToastProvider>
   );
 }

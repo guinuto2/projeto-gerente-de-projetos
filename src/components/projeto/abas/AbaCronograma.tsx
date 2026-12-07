@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../../lib/permissoes';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Fase, Projeto } from '../../../types/models';
@@ -26,7 +27,7 @@ export function AbaCronograma({ projeto, faseSel, limparFase }: Props) {
   /** código da atividade em edição, ou 'nova' */
   const [editando, setEditando] = useState<string | null>(null);
   // o técnico não vê as tarefas que o PMO ainda não lançou
-  const atividades = (dados.atividades[projeto.codigo] || []).filter(a => (papel !== 'Técnico' && papel !== 'Cliente') || lancadaParaTecnico(a));
+  const atividades = (dados.atividades[projeto.codigo] || []).filter(a => (!ehTecnicoImplementacao(papel) && papel !== 'Cliente') || lancadaParaTecnico(a));
   // ?atividade=CÓDIGO no endereço (vindo da página Cronogramas): abre o painel dessa atividade
   const [busca, setBusca] = useSearchParams();
   const atividadeDoEndereco = busca.get('atividade');

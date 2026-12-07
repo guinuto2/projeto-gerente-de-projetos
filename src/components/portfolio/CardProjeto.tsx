@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { Link } from 'react-router-dom';
 import type { Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
@@ -23,7 +24,7 @@ export function CardProjeto({ projeto: p }: { projeto: Projeto }) {
   const realizadas = itens.reduce((s, a) => s + (a.horasRealizadas || 0), 0);
   const planejadas = itens.reduce((s, a) => s + (a.horasPlanejadas || 0), 0);
   const h = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-  if (papel === 'Técnico' || ehPatrocinador(papel) || papel === 'Cliente') {
+  if (ehTecnicoImplementacao(papel) || ehPatrocinador(papel) || papel === 'Cliente') {
     return (
       <Link className="pcard pcardTec" to={`/projeto/${encodeURIComponent(p.codigo)}`}>
         <div className="pcardTecTopo">
@@ -46,7 +47,7 @@ export function CardProjeto({ projeto: p }: { projeto: Projeto }) {
         </div>
         <div className="pcardTecPe">
           <span className="pcardTecGp">GP: {p.gerente || '—'}</span>
-          <span className="pcardTecAbrir">{papel === 'Técnico' ? 'Abrir tarefas do projeto' : 'Abrir projeto'} <span aria-hidden="true">→</span></span>
+          <span className="pcardTecAbrir">{ehTecnicoImplementacao(papel) ? 'Abrir tarefas do projeto' : 'Abrir projeto'} <span aria-hidden="true">→</span></span>
         </div>
       </Link>
     );

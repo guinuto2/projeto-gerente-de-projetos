@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../../lib/permissoes';
 import { useRef, useState } from 'react';
 import { subatividadesParaNovoResponsavel } from '../../../lib/responsavel';
 import { useNavigate } from 'react-router-dom';
@@ -233,7 +234,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
             <button type="button" className="btn" onClick={() => lancar(filhos.filter(x => x.lancada === false).map(x => x.codigo))}>Lançar {filhos.filter(x => x.lancada === false).length} tarefa(s)</button>}
           {!encerrado && pode('gerenciarAtividades') && !existente.pai && aoNovaSubatividade &&
             <button type="button" className="btn" onClick={() => aoNovaSubatividade(existente.codigo)}>+ Subatividade</button>}
-          {papel === 'Técnico'
+          {ehTecnicoImplementacao(papel)
             ? (!encerrado && existente.pai && existente.status !== 'Concluído' && existente.status !== 'Cancelado' &&
                 <button type="button" className="btn pri" onClick={() => navegar(`/atualizar?item=${encodeURIComponent(`${projeto.codigo}|${existente.codigo}`)}`)}>Atualizar status</button>)
             : podeEditar && <button type="button" className="btn pri" onClick={() => setLiberada(true)}>✎ Liberar edição</button>}

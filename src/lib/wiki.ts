@@ -1,3 +1,6 @@
+import type { AreaTecnica } from './areasTecnicas';
+import type { OpcaoStorage } from './projetosStorage';
+
 /**
  * Conteúdo da Wiki do técnico: documentos (qualificação técnica e modelos de questionamento) e fabricantes.
  */
@@ -381,4 +384,32 @@ export function juntarDocumentos(salvos: ModeloSalvo[] | null): ModeloSalvo[] {
   const base: ModeloSalvo[] = MODELOS.map(m => porId.get(m.id) || m);
   const extras = (salvos || []).filter(d => !MODELOS.some(m => m.id === d.id));
   return [...base, ...extras].filter(d => !d.excluido);
+}
+
+/** VMware/Omnissa e Servidores usam a mesma Wiki original, inclusive no modo piloto. */
+export type AreaWiki = Exclude<AreaTecnica, 'Servidores'>;
+export const areaWiki = (area?: AreaTecnica): AreaWiki | undefined => area === 'Servidores' ? undefined : area;
+export const listaWikiArea = (area?: AreaTecnica) => areaWiki(area) ? `Portal Wiki ${areaWiki(area)}` : 'Portal Wiki';
+export const bibliotecaWikiArea = (area?: AreaTecnica) => areaWiki(area) ? `Wiki ${areaWiki(area)}` : 'Wiki Tecnicos';
+export const chaveWikiPiloto = (area?: AreaTecnica) => `portal-pmo-wiki-docs${areaWiki(area) ? '-' + areaWiki(area)!.toLowerCase() : ''}`;
+
+/** Fabricantes ativos da BU; identificador do cadastro mantém as pastas estáveis ao renomear. */
+export function fabricantesWikiArea(area: AreaTecnica, cadastro: readonly OpcaoStorage[]): Fabricante[] {
+  if (area === 'Servidores') return FABRICANTES;
+  const normal = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const aliases: Record<string, string[]> = {
+    dell: ['dell', 'dell technologies', 'dell emc'], lenovo: ['lenovo', 'lenovo data center'],
+    hpe: ['hpe', 'hewlett packard enterprise'], xfusion: ['xfusion'], omnissa: ['omnissa'],
+  };
+  const fabricantes = cadastro.map(({id, nome}) => {
+    const ref = FABRICANTES.find(f => aliases[f.id]?.includes(normal(nome)));
+    // Storage e Client reaproveitam referências de parceiros e treinamentos, sem replicar guias de hardware/SPEC.
+    const sites = (ref?.sites || []).filter(s => ['Portal do parceiro', 'Certificações e treinamentos'].includes(s.grupo || ''));
+    return { id: `fabricante-${id}`, nome, sigla: ref?.sigla || nome.trim().slice(0, 3).toUpperCase(), cor: ref?.cor || '#575A5F',
+      descricao: `Fabricante cadastrado na BU ${area}.`, sites, dicas: [], comprovacoes: [] };
+  });
+  const geral = FABRICANTES.find(f => f.id === 'editais')!;
+  // Mesma seção de referências gerais, com arquivos próprios em cada biblioteca.
+  return [...fabricantes, { ...geral, descricao: 'Referências e comprovações gerais de editais da BU.',
+    sites: geral.sites.filter(s => /tsanet|first\.org|trustedcomputinggroup|cve\.org|uefi\.org|dmtf\.org/.test(s.url)), comprovacoes: [] }];
 }

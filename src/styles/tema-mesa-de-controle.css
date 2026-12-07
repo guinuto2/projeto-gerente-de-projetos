@@ -75,6 +75,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .header { background: var(--lateral); border-bottom: 0; }
 .nav a { color: var(--lateralTxt); }
 .nav a.ativo { background: var(--lateralAtivo); box-shadow: none; color: #FFFFFF; }
+.nav .tituloBuStorage { margin: 0; padding: 0 12px 10px; font-size: 15px; font-weight: 700; color: #FFFFFF; }
 
 @media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
   /* o conteúdo abre espaço para a barra (só depois do login, quando o cabeçalho existe) */
@@ -634,6 +635,7 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- barra lateral: botão para abrir e fechar (fechada fica só com os ícones) ---------- */
 .recolherLateral { display: none; }
+.marcaSystech { display: none; }
 @media (min-width: 761px) and (min-height: 561px), (min-width: 761px) and (pointer: fine) {
   .recolherLateral {
     position: absolute; top: 16px; right: 10px; z-index: 3;
@@ -654,8 +656,9 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
   html.lateralRecolhida .recolherLateral { right: auto; left: 50%; transform: translateX(-50%); }
   html.lateralRecolhida .logoAniversarioHeader, html.lateralRecolhida .header .logoTxt, html.lateralRecolhida .dataSimulada, html.lateralRecolhida .nav .navTxt,
   html.lateralRecolhida .header .rotuloLateral, html.lateralRecolhida .header .soLateral, html.lateralRecolhida .header .btnMenuTxt, html.lateralRecolhida .header .btnMenu .seta { display: none; }
-  /* a sigla do perfil faz o papel do logotipo */
-  html.lateralRecolhida .header .marca { display: grid; place-items: center; }
+  /* Ícone oficial do portal no lugar da sigla do perfil. */
+  html.lateralRecolhida .header .marca { display: none; }
+  html.lateralRecolhida .header .marcaSystech { display: block; width: 32px; height: 32px; object-fit: contain; flex-shrink: 0; }
   html.lateralRecolhida .header .logo { justify-content: center; padding: 0; }
   html.lateralRecolhida .nav a { justify-content: center; gap: 0; padding: 0; }
   html.lateralRecolhida .header .sinoBtn { justify-content: center; gap: 0; padding: 0; position: relative; }
@@ -790,87 +793,3 @@ html:has(.fundoDr), body:has(.fundoDr) { overflow: hidden; }
   .tecAtvBarra { flex: 1 1 auto; width: auto; }
   .tecAtvTarefas.tecGrupo.tecPlano .tecLinha { padding-left: 20px; }
 }
-
-/* ---------- aba do técnico: áreas Tarefas e Tarefas concluídas ---------- */
-.tecAreas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-.tecArea { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 12px 14px; text-align: left; cursor: pointer;
-  border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); color: var(--texto); font: inherit; }
-.tecArea:hover { border-color: var(--campo); }
-.tecArea.on { border-color: var(--vinho); box-shadow: inset 0 0 0 1px var(--vinho); }
-.tecArea:focus-visible { outline: 2px solid var(--vinho); outline-offset: 1px; }
-.tecAreaTit { font-size: 14.5px; font-weight: 700; }
-.tecAreaN { font-size: 20px; font-weight: 700; grid-row: span 2; align-self: center; }
-.tecAreaSub { font-size: 12.5px; color: var(--suave); }
-.tecHistorico .tecLinha { flex-wrap: nowrap; }
-.tecHistTexto { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tecHistNome { font-size: 13.5px; overflow-wrap: anywhere; }
-.tecHistAtv { font-size: 12px; color: var(--suave); }
-@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
-  .tecHistorico .tecLinha { flex-wrap: wrap; }
-}
-
-/* ---------- marca: símbolo da Systech no lugar da sigla do perfil ---------- */
-.marca { background: transparent; padding: 0; overflow: hidden; }
-.marca img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 3px; }
-/* celular: o logotipo completo já traz o símbolo; o quadrado só aparece na barra lateral fechada */
-@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
-  .header .marca { display: none; }
-}
-
-/* ---------- quadro do gate (ciclo de vida): cartão branco, situação em selo, checklist limpo ---------- */
-.gateBox.gateCartao, .projetoPmo .ciclo .gateBox.gateCartao, .projetoPatrocinador .ciclo .gateBox.gateCartao {
-  display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 16px;
-  background: var(--superficie) !important; border: 1px solid var(--borda); border-radius: var(--raio); }
-.gateTopo { display: flex; align-items: center; gap: 14px; }
-.gateTopo .los { width: 28px; height: 28px; border-radius: 3px; margin: 0 4px; }
-.gateTopo .los span { font-size: 10.5px; }
-.gateTitulo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.gateNome { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 15px; }
-.gateSituacao { padding: 1px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; background: var(--cinza); color: var(--medio); border: 1px solid var(--borda); }
-.gate-aguardando .gateSituacao { background: #FFF4DB; color: #8A5A00; border-color: #F2D798; }
-.gate-aprovado .gateSituacao { background: #EDF7F1; color: #1F6B45; border-color: #BFE2CC; }
-.gateData { font-size: 12.5px; color: var(--suave); }
-.gateTopo .gateAcoes { flex-shrink: 0; }
-.gateTopo .fechar { flex-shrink: 0; }
-.gateNotas p { margin: 0; font-size: 13px; color: var(--medio); }
-.gateNotas p + p { margin-top: 2px; }
-.gateNotas .gateOk { color: #1F6B45; }
-.gateNotas .gateErro { color: var(--txt-erro); }
-.checkGate { margin: 0; padding: 0; background: transparent; border-top: 1px solid var(--borda2); gap: 0; font-size: 13px; }
-.checkGate li { grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 10px 0 0; align-items: start; }
-.checkIco { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
-.checkGate li.nao { color: var(--texto); }
-.checkGate li.nao .checkIco { background: #FCEDEC; color: #B42318; border: 1px solid #F1B5AE; }
-.checkGate li.sim .checkIco { background: #EDF7F1; color: #1F6B45; border: 1px solid #BFE2CC; }
-.checkGate li.talvez .checkIco { background: var(--cinza); color: var(--suave); border: 1px solid var(--borda); }
-.checkTexto { display: flex; flex-direction: column; gap: 6px; padding-top: 1px; font-weight: 500; }
-.checkItens { display: flex; flex-wrap: wrap; gap: 4px; }
-.checkItem { padding: 1px 7px; border: 1px solid var(--borda); border-radius: 4px; background: var(--cinza); font-family: var(--mono); font-size: 11.5px; color: var(--medio); }
-.checkMais { padding: 1px 4px; font-size: 11.5px; color: var(--suave); }
-:root[data-theme="dark"] .gate-aguardando .gateSituacao { background: #3A2F15; color: #F1C27D; border-color: #5A4820; }
-:root[data-theme="dark"] .gate-aprovado .gateSituacao, :root[data-theme="dark"] .checkGate li.sim .checkIco { background: #1B2D24; color: #7BD3A2; border-color: #2E4D3C; }
-:root[data-theme="dark"] .checkGate li.nao .checkIco { background: #34201F; color: #F08C80; border-color: #5A2E2A; }
-:root[data-theme="dark"] .gateNotas .gateOk { color: #7BD3A2; }
-@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
-  .gateCartao { position: relative; }
-  .gateTopo { flex-wrap: wrap; padding-right: 30px; }
-  .gateTitulo { flex: 1 1 0; }
-  .gateTopo .fechar { position: absolute; top: 8px; right: 8px; }
-  .gateTopo .gateAcoes { order: 3; width: 100%; }
-  .gateTopo .gateAcoes .btn { width: 100%; }
-}
-
-/* ---------- informações do projeto (patrocinador): equipe ---------- */
-.fichaEquipe { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--borda2); }
-.fichaEquipeN { margin-left: 4px; color: var(--medio); font-weight: 600; }
-.fichaEquipeLista { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.fichaEquipeLista li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); min-width: 0; }
-.fichaEquipeIni { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--cinza); color: var(--medio); font-size: 12px; font-weight: 700; }
-.fichaEquipeTexto { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.fichaEquipeNome { font-size: 13.5px; font-weight: 600; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fichaEquipeFuncao { font-size: 12px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fichaEquipeEmail { font-size: 12px; color: var(--vinho); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fichaEquipeEmail:hover { text-decoration: underline; }
-:root[data-theme="dark"] .fichaEquipeEmail { color: #E58A93; }
-.fichaEquipeLista li.aDefinir { border-style: dashed; background: transparent; }
-.fichaEquipeLista li.aDefinir .fichaEquipeNome { color: var(--suave); font-weight: 500; font-style: italic; }

@@ -185,3 +185,20 @@ test('histórico importado: criação e ativação já em Execução, sem atribu
   assert.equal(gates.length, 2);
   assert.ok(gates.every(g => g.situacao === 'Aprovado' && !g.aprovadoPor && !g.dataAprovacao && g.info?.includes('Não representa aprovação formal')));
 });
+
+
+test('cadastros separados: ativação envia e-mail ao GP atual e aos patrocinadores oficiais, sem usar registros antigos', async () => {
+  const { config } = require('../../src/config/config') as typeof import('../../src/config/config');
+  const anterior = config.emailAoCriarProjeto;
+  config.emailAoCriarProjeto = true;
+  try {
+    const p = { ...completo(), tipo: 'VMware' }, d = cenario(p);
+    d.pmos = [{ nome: p.gerente, email: 'novo@exemplo.com', funcao: 'PMO', ativo: true }];
+    d.patrocinadores = [{ nome: 'Oficial', email: 'oficial@exemplo.com', funcao: 'Patrocinador VMware', ativo: true }, { nome: 'Inativo', email: 'inativo@exemplo.com', funcao: 'Patrocinador Geral', ativo: false }];
+    d.tecnicos.push({ nome: 'Antigo', email: 'antigo@exemplo.com', funcao: 'Patrocinador Geral', ativo: true });
+    const { portal, gravacoes } = capturar(d);
+    await portal.submeterRascunho(p.codigo, 'ativar');
+    const emails = gravacoes.find(g => g.metodo === 'enviarEmail')?.args[2] as string;
+    assert.deepEqual(emails.split(', ').sort(), ['novo@exemplo.com','oficial@exemplo.com']);
+  } finally { config.emailAoCriarProjeto = anterior; }
+});

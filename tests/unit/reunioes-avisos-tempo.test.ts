@@ -37,3 +37,12 @@ test('sino: avisos não lidos ficam disponíveis por até 30 dias', () => {
 test('sino: datas antigas inválidas não são apagadas inadvertidamente', () => {
   assert.equal(avisoDentroDoPrazo({ quando: '', lida: true }, agora), true);
 });
+
+test('Storage não herda avisos de implementação nem de outras áreas', async () => {
+  const { avisoDaAreaStorage } = await import('../../src/lib/notificacoes');
+  assert.equal(avisoDaAreaStorage({ link: '/storage/projetos' }), true);
+  assert.equal(avisoDaAreaStorage({ link: '/storage' }), true);
+  for (const link of ['/projeto/LAB-VCF', '/atualizar', '/client/projetos', '/storage-outro', '', undefined]) {
+    assert.equal(avisoDaAreaStorage({ link }), false);
+  }
+});

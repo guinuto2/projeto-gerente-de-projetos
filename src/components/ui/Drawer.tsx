@@ -15,11 +15,13 @@ interface DrawerProps {
   acoes?: ReactNode;
   /** só visualização: sem o botão de salvar; "Cancelar" vira "Fechar" */
   somenteLeitura?: boolean;
+  /** classe extra no painel (ex.: estilo próprio de uma área) */
+  className?: string;
   children: ReactNode;
 }
 
 /** Painel lateral de edição. Enquanto aberto, a releitura automática espera. */
-export function Drawer({ titulo, subtitulo, aberto, salvando, erro, aoFechar, aoSalvar, rotuloSalvar = 'Salvar', acoes, somenteLeitura = false, children }: DrawerProps) {
+export function Drawer({ titulo, subtitulo, aberto, salvando, erro, aoFechar, aoSalvar, rotuloSalvar = 'Salvar', acoes, somenteLeitura = false, className, children }: DrawerProps) {
   useBloqueioSincronizacao('drawer', aberto);
   useEffect(() => {
     if (!aberto) return;
@@ -32,7 +34,7 @@ export function Drawer({ titulo, subtitulo, aberto, salvando, erro, aoFechar, ao
   return (
     <>
       <div className="fundoDr" onClick={aoFechar} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={titulo}>
+      <aside className={className ? `drawer ${className}` : 'drawer'} role="dialog" aria-modal="true" aria-label={titulo}>
         <div className="drCab">
           <div><div className="sub">{subtitulo}</div><h2 className="h3" style={{ marginTop: 4 }}>{titulo}</h2></div>
           <button className="fechar" type="button" onClick={aoFechar} aria-label="Fechar">×</button>

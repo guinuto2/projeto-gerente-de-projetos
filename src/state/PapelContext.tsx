@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { PAPEIS, papelSalvo, pode as podeNoPapel, salvarPapel, type Acao, type Papel } from '../lib/permissoes';
+import { PAPEIS, expandirPapeis, papelSalvo, pode as podeNoPapel, salvarPapel, type Acao, type Papel } from '../lib/permissoes';
 
 interface PapelValor {
   papel: Papel;
@@ -28,7 +28,7 @@ export function PapelProvider({ children }: { children: ReactNode }) {
   const pode = useCallback((a: Acao) => (disponiveis !== null && !disponiveis.length ? false : podeNoPapel(papel, a)), [papel, disponiveis]);
   const valor = useMemo<PapelValor>(() => ({
     papel, trocar, pode, disponiveis: lista, semPerfil: disponiveis !== null && !disponiveis.length,
-    definirDisponiveis: (l: Papel[]) => setDisponiveis(PAPEIS.filter(p => l.includes(p)))
+    definirDisponiveis: (l: Papel[]) => setDisponiveis(PAPEIS.filter(p => expandirPapeis(l).includes(p)))
   }), [papel, trocar, pode, lista, disponiveis]);
   return <PapelContext.Provider value={valor}>{children}</PapelContext.Provider>;
 }

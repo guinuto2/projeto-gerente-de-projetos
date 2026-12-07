@@ -1,3 +1,5 @@
+import { listaWikiArea, bibliotecaWikiArea } from '../lib/wiki';
+import type { AreaTecnica } from '../lib/areasTecnicas';
 import type { PortalConfig } from '../config/config';
 import type {
   Arquivo, Atividade, Dados, Fase, Gate, MembroEquipe, NovaReuniao, NovoProjeto, PastaDocumentos, Pendencia, Projeto, RegistroHistorico, Risco, Tecnico
@@ -8,6 +10,9 @@ import { hojeIso, isoDeDataHora, iso, linhas } from '../lib/datas';
 import type { Autenticador } from './auth';
 import type { FonteDados } from './FonteDados';
 import { GraphClient, fetchGraph } from './graph';
+import { ProjetosStorageSharePoint } from './storage';
+import type { NovoProjetoStorage } from '../lib/projetosStorage';
+import { funcaoComEspecialidade } from '../lib/pessoas';
 import { AgendaSemPermissao, PROPRIEDADE_ATIVIDADE, type EventoAgenda } from '../lib/agenda';
 
 /** Nomes das listas criadas por provisionar-portal.ps1. */
@@ -84,6 +89,12 @@ export class FonteSharePoint implements FonteDados {
     this.graph = new GraphClient(auth);
   }
 
+  private storage(area?: AreaTecnica) { return new ProjetosStorageSharePoint(this.graph, this.cfg.sharepointHost, this.cfg.sitePath, area); }
+  cadastrosStorage(area?: AreaTecnica) { return this.storage(area).cadastros(); }
+  criarProjetoStorage(novo: NovoProjetoStorage, area?: AreaTecnica) { return this.storage(area).criar(novo); }
+  projetosStorage(_hoje?: string, area?: AreaTecnica) { return this.storage(area).projetos(); }
+  carregarArea(area: AreaTecnica) { return this.storage(area).carregar(); }
+
   entrar() { return this.auth.entrar(); }
   sair() { return this.auth.sair(); }
   email() { return this.auth.email(); }
@@ -108,6 +119,8 @@ export class FonteSharePoint implements FonteDados {
     }
     // lista opcional: sem ela o portal funciona, só não oferece os técnicos
     this.idTecnicos = listas.find(x => x.displayName === 'Portal Tecnicos')?.id || '';
+    this.idPmos = listas.find(x => x.displayName === 'Portal PMO')?.id || '';
+    this.idPatrocinadores = listas.find(x => x.displayName === 'Portal Patrocinadores')?.id || '';
     this.idHistorico = listas.find(x => x.displayName === 'Portal Historico')?.id || '';
     this.idNotificacoes = listas.find(x => x.displayName === 'Portal Notificacoes')?.id || '';
     this.idModelos = listas.find(x => x.displayName === 'Portal Modelos')?.id || '';
@@ -125,6 +138,8 @@ export class FonteSharePoint implements FonteDados {
 
   private colunasAtividades = new Set<string>();
   private idTecnicos = '';
+  private idPmos = '';
+  private idPatrocinadores = '';
   private idHistorico = '';
   reuniaoGravavel() { return ['ReuniaoTeams', 'ReuniaoInicio', 'ReuniaoId'].every(c => this.colunasAtividades.has(c)); }
   tarefasGravaveis() { return ['Lancada', 'Predecessoras'].every(c => this.colunasAtividades.has(c)); }
@@ -170,13 +185,19 @@ export class FonteSharePoint implements FonteDados {
     const [P, A, R, Pe, G, D] = await Promise.all(
       (['projetos', 'atividades', 'riscos', 'pendencias', 'gates', 'decisoes'] as ChaveLista[]).map(k => this.itens(k))
     );
-    const tecnicosItens = this.idTecnicos
-      ? await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${this.idTecnicos}/items?$expand=fields&$top=500`) : [];
-    const tecnicos: Tecnico[] = tecnicosItens.map(it => ({
-      _id: it.id, nome: txt(it.fields.Title), email: txt(it.fields.Email).trim(), funcao: txt(it.fields.Funcao) || 'Técnico',
-      ativo: it.fields.Ativo === undefined ? true : !!it.fields.Ativo
-    })).filter(t => t.nome);
-    const d: Dados = { referencia: this.hoje(), projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos };
+    // Arrays vazios são explícitos no modo conectado: nunca recorrer às funções administrativas antigas.
+    const lerCadastro = async (id: string, funcaoPadrao = ''): Promise<Tecnico[]> => {
+      const itens = id ? await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${id}/items?$expand=fields&$top=500`) : [];
+      return itens.map(it => ({
+        _id: it.id, nome: txt(it.fields.Title).trim(), email: txt(it.fields.Email).trim(),
+        funcao: funcaoComEspecialidade((Array.isArray(it.fields.Funcao) ? it.fields.Funcao.map(txt).join(';') : txt(it.fields.Funcao)), it.fields.Especialidade) || funcaoPadrao,
+        ativo: it.fields.Ativo === undefined ? !!funcaoPadrao : it.fields.Ativo === true
+      })).filter(t => t.nome);
+    };
+    const [tecnicos, pmos, patrocinadores] = await Promise.all([
+      lerCadastro(this.idTecnicos, 'Técnico'), lerCadastro(this.idPmos), lerCadastro(this.idPatrocinadores)
+    ]);
+    const d: Dados = { referencia: this.hoje(), projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos, pmos, patrocinadores };
     const codigoPorId: Record<string, string> = {};
 
     for (const it of P) {
@@ -486,17 +507,27 @@ export class FonteSharePoint implements FonteDados {
     const atuais = await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${this.idModelos}/items?$expand=fields&$filter=${filtro}`, { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' });
     for (const it of atuais) await this.graph.pedir(`/sites/${this.siteId}/lists/${this.idModelos}/items/${it.id}`, { method: 'DELETE' });
   }
-  /** Lista "Portal Wiki": um item por documento (o conteúdo vai em JSON na coluna Conteudo). */
-  private listaWiki: string | null | undefined;
-  private async idListaWiki(): Promise<string | null> {
-    await this.preparar();
-    if (this.listaWiki !== undefined) return this.listaWiki;
-    const listas = await this.graph.todos<{ id: string; displayName: string }>(`/sites/${this.siteId}/lists?$select=id,displayName`);
-    this.listaWiki = listas.find(x => x.displayName === 'Portal Wiki')?.id || null;
-    return this.listaWiki;
+  /** Wiki não depende das listas de implementação nem da biblioteca de projetos. */
+  private async prepararWiki() {
+    if (!this.siteId) {
+      const site = await this.graph.get<{ id: string }>(`/sites/${this.cfg.sharepointHost}:${this.cfg.sitePath}`);
+      this.siteId = site.id;
+    }
   }
-  async wikiDocs() {
-    const id = await this.idListaWiki();
+  /** Lista "Portal Wiki": um item por documento (o conteúdo vai em JSON na coluna Conteudo). */
+  private listasWiki = new Map<string, string>();
+  private async idListaWiki(area?: AreaTecnica): Promise<string | null> {
+    await this.prepararWiki();
+    const nome = listaWikiArea(area);
+    const cache = this.listasWiki.get(nome);
+    if (cache) return cache;
+    const listas = await this.graph.todos<{ id: string; displayName: string }>(`/sites/${this.siteId}/lists?$select=id,displayName`);
+    const id = listas.find(x => x.displayName === nome)?.id || null;
+    if (id) this.listasWiki.set(nome, id);
+    return id;
+  }
+  async wikiDocs(area?: AreaTecnica) {
+    const id = await this.idListaWiki(area);
     if (!id) return null;
     const itens = await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${id}/items?$expand=fields&$top=500`);
     return itens.map(it => {
@@ -506,9 +537,9 @@ export class FonteSharePoint implements FonteDados {
         excluido: !!it.fields.Excluido, atualizadoPor: txt(it.fields.AtualizadoPor) || undefined, atualizado: txt(it.fields.Modified) || undefined, _item: it.id };
     }).filter(d => d.id);
   }
-  async salvarWikiDoc(d: import('../lib/wiki').ModeloSalvo) {
-    const id = await this.idListaWiki();
-    if (!id) throw new Error('A lista "Portal Wiki" não existe. Rode o script provisionar-portal.ps1 (sem -Piloto) e recarregue o portal');
+  async salvarWikiDoc(d: import('../lib/wiki').ModeloSalvo, area?: AreaTecnica) {
+    const id = await this.idListaWiki(area);
+    if (!id) throw new Error(`A lista "${listaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     const campos = { Title: d.titulo.slice(0, 250), DocId: d.id, Descricao: d.descricao, Conteudo: JSON.stringify(d.secoes), Excluido: !!d.excluido, AtualizadoPor: d.atualizadoPor || this.auth.email() };
     const filtro = encodeURIComponent(`fields/DocId eq '${d.id.replace(/'/g, "''")}'`);
     const atuais = await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${id}/items?$expand=fields&$filter=${filtro}`, { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' });
@@ -516,16 +547,19 @@ export class FonteSharePoint implements FonteDados {
     else await this.graph.post(`/sites/${this.siteId}/lists/${id}/items`, { fields: campos });
   }
   /** Biblioteca "Wiki Tecnicos" (arquivos para os técnicos baixarem). */
-  private driveWiki: string | null | undefined;
-  private async idDriveWiki(): Promise<string | null> {
-    await this.preparar();
-    if (this.driveWiki !== undefined) return this.driveWiki;
+  private drivesWiki = new Map<string, string>();
+  private async idDriveWiki(area?: AreaTecnica): Promise<string | null> {
+    await this.prepararWiki();
+    const nome = bibliotecaWikiArea(area);
+    const cache = this.drivesWiki.get(nome);
+    if (cache) return cache;
     const drives = await this.graph.todos<{ id: string; name: string }>(`/sites/${this.siteId}/drives?$select=id,name`);
-    this.driveWiki = drives.find(d => d.name === 'Wiki Tecnicos')?.id || null;
-    return this.driveWiki;
+    const id = drives.find(d => d.name === nome)?.id || null;
+    if (id) this.drivesWiki.set(nome, id);
+    return id;
   }
-  async arquivosWiki() {
-    const id = await this.idDriveWiki();
+  async arquivosWiki(area?: AreaTecnica) {
+    const id = await this.idDriveWiki(area);
     if (!id) return null;
     const itens = await this.graph.todos<{ id: string; name: string; size?: number; webUrl: string; lastModifiedDateTime: string; file?: unknown; listItem?: { fields?: { Descricao?: string } } }>(
       `/drives/${id}/root/children?$expand=listItem($expand=fields($select=Descricao))`);
@@ -542,8 +576,8 @@ export class FonteSharePoint implements FonteDados {
       pai = pai ? `${pai}/${parte}` : parte;
     }
   }
-  async comprovacoesWiki(ids: string[]) {
-    const drive = await this.idDriveWiki();
+  async comprovacoesWiki(ids: string[], area?: AreaTecnica) {
+    const drive = await this.idDriveWiki(area);
     if (!drive) return null;
     type Item = { id: string; nome: string; tamanho: number; url: string; modificado: string; descricao?: string; pasta: string; tipo: 'arquivo' | 'pasta'; qtd?: number };
     type Bruto = { id: string; name: string; size?: number; webUrl: string; lastModifiedDateTime: string; file?: unknown; folder?: { childCount?: number }; listItem?: { fields?: { Descricao?: string } } };
@@ -568,30 +602,30 @@ export class FonteSharePoint implements FonteDados {
     }));
     return out;
   }
-  async criarPastaWiki(caminho: string) {
-    const drive = await this.idDriveWiki();
-    if (!drive) throw new Error('A biblioteca "Wiki Tecnicos" não existe. Rode o script provisionar-portal.ps1 (sem -Piloto).');
+  async criarPastaWiki(caminho: string, area?: AreaTecnica) {
+    const drive = await this.idDriveWiki(area);
+    if (!drive) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     await this.garantirPastaWiki(drive, caminho);
   }
-  async renomearItemWiki(id: string, novoNome: string) {
-    const drive = await this.idDriveWiki();
-    if (!drive) throw new Error('A biblioteca "Wiki Tecnicos" não existe.');
+  async renomearItemWiki(id: string, novoNome: string, area?: AreaTecnica) {
+    const drive = await this.idDriveWiki(area);
+    if (!drive) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     try { await this.graph.pedir(`/drives/${drive}/items/${id}`, { method: 'PATCH', json: { name: novoNome, '@microsoft.graph.conflictBehavior': 'fail' } }); }
     catch (e) { throw new Error(/409|nameAlreadyExists|conflict/i.test((e as Error).message) ? `Já existe um item chamado “${novoNome}” nesta pasta.` : (e as Error).message); }
   }
-  async excluirItemWiki(id: string) {
-    const drive = await this.idDriveWiki();
-    if (!drive) throw new Error('A biblioteca "Wiki Tecnicos" não existe.');
+  async excluirItemWiki(id: string, area?: AreaTecnica) {
+    const drive = await this.idDriveWiki(area);
+    if (!drive) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     await this.graph.pedir(`/drives/${drive}/items/${id}`, { method: 'DELETE' });   // vai para a lixeira do site
   }
-  async descreverItemWiki(id: string, descricao: string) {
-    const drive = await this.idDriveWiki();
-    if (!drive) throw new Error('A biblioteca "Wiki Tecnicos" não existe.');
+  async descreverItemWiki(id: string, descricao: string, area?: AreaTecnica) {
+    const drive = await this.idDriveWiki(area);
+    if (!drive) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     await this.graph.pedir(`/drives/${drive}/items/${id}/listItem/fields`, { method: 'PATCH', json: { Descricao: descricao.trim() } });
   }
-  async enviarArquivoWiki(arquivo: File, descricao: string, pasta = '') {
-    const id = await this.idDriveWiki();
-    if (!id) throw new Error('A biblioteca "Wiki Tecnicos" não existe. Rode o script provisionar-portal.ps1 (sem -Piloto).');
+  async enviarArquivoWiki(arquivo: File, descricao: string, pasta = '', area?: AreaTecnica) {
+    const id = await this.idDriveWiki(area);
+    if (!id) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     if (pasta) await this.garantirPastaWiki(id, pasta);
     const caminho = [...pasta.split('/').filter(Boolean), arquivo.name].map(encodeURIComponent).join('/');
     // substitui o arquivo de mesmo nome (a tela pergunta antes)
@@ -601,9 +635,9 @@ export class FonteSharePoint implements FonteDados {
       catch { /* sem a coluna Descricao (script antigo): o arquivo fica sem descrição */ }
     }
   }
-  async baixarArquivoWiki(item: string) {
-    const id = await this.idDriveWiki();
-    if (!id) throw new Error('A biblioteca "Wiki Tecnicos" não existe. Rode o script provisionar-portal.ps1 (sem -Piloto).');
+  async baixarArquivoWiki(item: string, area?: AreaTecnica) {
+    const id = await this.idDriveWiki(area);
+    if (!id) throw new Error(`A biblioteca "${bibliotecaWikiArea(area)}" não existe. Execute o provisionamento da Wiki.`);
     return this.graph.baixar(`/drives/${id}/items/${item}/content`);
   }
   async excluirArquivo(_cod: string, _pasta: string, arquivo: Arquivo) {

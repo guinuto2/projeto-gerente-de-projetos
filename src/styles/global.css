@@ -185,6 +185,10 @@ button, input, select, textarea { font-family: inherit; }
 .gclick { cursor: pointer; }
 .gclick:hover { background: #F7F3F3; }
 .tog { background: none; border: 0; cursor: pointer; width: 18px; color: var(--suave); font-size: 12px; padding: 0; flex-shrink: 0; }
+/* seta de abrir subatividades do Gantt: área de clique maior */
+.gcel .tog { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -5px 0 -5px -6px; border-radius: 4px; color: var(--medio); }
+.gcel button.tog:hover { background: var(--cinza); color: var(--texto); }
+.gcel button.tog:focus-visible { outline: 2px solid var(--texto); outline-offset: -2px; }
 .stp { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
 .legenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: var(--suave); align-items: center; }
 .legenda span { display: flex; align-items: center; gap: 6px; }
@@ -1601,3 +1605,18 @@ a.tagReuniao:hover { background: #DCDEF8; text-decoration: none; }
 :root[data-theme="dark"] .ceAvisoAtraso { background: #2A1715; color: #F4B4AA; }
 :root[data-theme="dark"] .ceAvisoAtraso a { color: #F8C9C1; }
 :root[data-theme="dark"] .ceAvisoAtraso span { color: #D9A39A; }
+
+/* Alternância VMware / Servidores */
+.menuItem.perfilBuAlternar { display: grid; grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; text-align: center; }
+.perfilBuAlternar .perfilBuNome { color: var(--suave); font-size: 13px; font-weight: 600; transition: color .2s ease; }
+.perfilBuAlternar .perfilBuNome.ativo { color: var(--texto); }
+.perfilBuAlternar .interruptor { margin-left: 0; transition: background .22s ease; }
+.perfilBuAlternar .interruptor i { left: 2px; transition: transform .22s cubic-bezier(.2,.7,.3,1); }
+.perfilBuAlternar .interruptor.on i { left: 2px; transform: translateX(14px); }
+/* Sem translação de conteúdo, para não deslocar caixas e tooltips fixos. */
+.header.perfilBuAlternavel ~ .main { animation: perfilBuEntrada .18s ease-out; }
+@keyframes perfilBuEntrada { from { opacity: .65; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .perfilBuAlternar .perfilBuNome, .perfilBuAlternar .interruptor, .perfilBuAlternar .interruptor i { transition: none; }
+  .header.perfilBuAlternavel ~ .main { animation: none; }
+}

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { Projeto } from '../types/models';
 import { usePortal } from './PortalContext';
 import { usePapel } from './PapelContext';
+import { ehTecnicoImplementacao, ehTecnicoNovaArea } from '../lib/permissoes';
 import { ehPatrocinador, patrocinadorPodeVer } from '../lib/patrocinadores';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
@@ -35,6 +36,7 @@ export function useProjetosVisiveis() {
   const simulaCliente = fonte.modo === 'piloto' || !meuDominio || DOMINIOS_SYSTECH.includes(meuDominio);
   const clienteSimulado = dados.projetos.find(p => p.situacaoCadastro === 'Ativo')?.cliente || '';
   const podeVer = useCallback((p: Projeto) => {
+    if (ehTecnicoNovaArea(papel)) return false;
     if (p.situacaoCadastro === 'Rascunho') return papel === 'PMO';   // rascunho é só do PMO
     if (ehPatrocinador(papel)) return patrocinadorPodeVer(papel, p);
     if (papel === 'Cliente') {
@@ -44,7 +46,7 @@ export function useProjetosVisiveis() {
       // projetos em que alguém da equipe do lado do cliente tem o mesmo domínio de e-mail (o mesmo órgão)
       return p.equipe.some(m => !!m.email && norm(m.empresa) !== 'systech' && dominio(m.email) === meuDominio);
     }
-    if (papel !== 'Técnico') return true;
+    if (!ehTecnicoImplementacao(papel)) return true;
     if (p.situacaoCadastro === 'Encerrado') return true;   // encerrados ficam abertos para consulta de todos os técnicos
     return p.equipe.some(m =>
       (!!identidade.nome && norm(m.nome) === norm(identidade.nome)) ||

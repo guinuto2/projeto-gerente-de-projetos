@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { Link } from 'react-router-dom';
 import type { Atividade } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
@@ -25,7 +26,7 @@ export function AtividadesAtrasadas() {
     const lista = dados.atividades[p.codigo] || [];
     return lista.filter(a => {
       if (!aberta(a) || !a.termino || a.termino >= hoje) return false;
-      if (papel === 'Técnico' && (!a.pai || !lancadaParaTecnico(a) || !minha(a))) return false;   // técnico: só as tarefas dele
+      if (ehTecnicoImplementacao(papel) && (!a.pai || !lancadaParaTecnico(a) || !minha(a))) return false;   // técnico: só as tarefas dele
       if (a.pai) {
         const pai = lista.find(x => x.codigo === a.pai);
         if (pai && pai.inicio === a.inicio && pai.termino === a.termino) return false;   // repetiria a principal
@@ -37,21 +38,21 @@ export function AtividadesAtrasadas() {
   return (
     <section className="card pad atrasadas">
       <div className="linha" style={{ alignItems: 'baseline' }}>
-        <h2 className="h3">{papel === 'Técnico' ? 'Tarefas atrasadas' : 'Atrasadas'}</h2>
+        <h2 className="h3">{ehTecnicoImplementacao(papel) ? 'Tarefas atrasadas' : 'Atrasadas'}</h2>
         {itens.length > 0 && <span className="cnt">{itens.length}</span>}
       </div>
       <div className="lista" style={{ marginTop: 10 }}>
         {itens.slice(0, MAXIMO).map(({ a, cod, dias }) => (
           <Link key={cod + a.codigo} to={`/projeto/${encodeURIComponent(cod)}/cronograma`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
             <div className="projTopo"><span className="projTag">{cod}</span><Selo valor={a.status} cores={SELO_STATUS} /></div>
-            <div className="mTit">{papel === 'Técnico' ? a.nome : `${a.codigo} · ${a.nome}`}</div>
+            <div className="mTit">{ehTecnicoImplementacao(papel) ? a.nome : `${a.codigo} · ${a.nome}`}</div>
             <div className="sub" style={{ marginTop: 4 }}>
               <span className="atrasoTag">{dias} {dias > 1 ? 'dias úteis' : 'dia útil'} de atraso</span>
               {a.equipe} · {a.percentual}% · previsto {dm(a.termino)}
             </div>
           </Link>
         ))}
-        {!itens.length && <div className="sub">{papel === 'Técnico' ? 'Nenhuma tarefa atrasada.' : 'Nenhuma atividade atrasada.'}</div>}
+        {!itens.length && <div className="sub">{ehTecnicoImplementacao(papel) ? 'Nenhuma tarefa atrasada.' : 'Nenhuma atividade atrasada.'}</div>}
         {itens.length > MAXIMO && <Link to="/cronogramas" className="sub" style={{ display: 'block', paddingTop: 8 }}>Ver todas ({itens.length}) nos cronogramas →</Link>}
       </div>
     </section>

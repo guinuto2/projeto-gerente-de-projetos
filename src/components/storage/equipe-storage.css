@@ -1,0 +1,50 @@
+/* Equipe de pré-vendas: cards compactos, com a mesma paleta do painel. */
+.eqsGrade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 340px)); gap: 12px; align-items: stretch; grid-auto-rows: 1fr; }
+.eqsCartao { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 4px; min-width: 0; }
+.eqsCab { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--borda2); }
+.eqsAvatar { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 3px; background: var(--texto); color: var(--superficie); font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+.eqsNome { min-width: 0; }
+.eqsNome h2 { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--texto); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqsNome p { margin: 2px 0 0; font-size: 12px; color: var(--suave); }
+.eqsAtivos { display: flex; align-items: baseline; gap: 10px; }
+.eqsAtivos b { font-size: 28px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--texto); }
+.eqsAtivos span { font-size: 13px; color: var(--medio); }
+.eqsBarra { display: flex; gap: 2px; height: 8px; background: var(--superficie); }
+.eqsBarra i { display: block; min-width: 0; flex-basis: 0; background: var(--c); }
+.eqsBarra.vazia { background: var(--borda2); }
+.eqsNums { display: flex; flex-direction: column; gap: 0; margin: 0; }
+.eqsNums > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.eqsNums dt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--medio); }
+.eqsNums dd { margin: 0; font-size: 16px; line-height: 1.2; font-weight: 700; color: var(--texto); font-variant-numeric: tabular-nums; }
+.eqsNums .stoSw { width: 8px; height: 8px; }
+.eqsPe { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--borda2); }
+.eqsUltima { margin: 0; font-size: 12px; color: var(--suave); }
+.eqsUltima strong { font-weight: 600; color: var(--texto); }
+.eqsVer { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 34px; border-radius: 3px; white-space: nowrap; }
+.eqsVazio { margin: 0; font-size: 13px; color: var(--suave); }
+.eqsRodape { margin: 0; font-size: 12px; color: #B42318; }
+:root[data-theme="dark"] .eqsRodape { color: #F97066; }
+
+/* Clientes */
+.clsCaixa { padding: 0; border-radius: 4px; overflow: hidden; }
+.clsBusca { padding: 12px 14px; border-bottom: 1px solid var(--borda); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.clsBusca .pjsBusca { width: min(320px, 100%); }
+.clsBusca .ctl { width: 100%; border-radius: 3px; }
+.clsResumo { font-size: 13px; color: var(--medio); }
+.clsTabela { min-width: 1060px; }
+.clsTabela td.num { font-variant-numeric: tabular-nums; }
+.clsTabela td.num b { font-weight: 700; }
+.clsFabs, .clsStatus { display: flex; flex-wrap: wrap; gap: 5px; }
+.clsStatus .pjsChip b { margin-left: 2px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.clsResp { max-width: 220px; color: var(--medio); }
+.clsSemVinculo { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px dashed var(--borda); border-radius: 2px; font-size: 11px; font-weight: 600; color: var(--medio); vertical-align: 1px; }
+
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .eqsGrade { grid-template-columns: minmax(0, 1fr); }
+  .clsTabela { min-width: 0; }
+  .clsTabela tr { grid-template-areas: "cli cli" "st at" "resp resp" "fab fab"; }
+  .clsTabela .c-qtd { display: none; }
+}
+.clsTabela .c-cli { min-width: 170px; white-space: nowrap; }
+.clsResp { max-width: 200px; font-size: 13px; }
+.clsMais { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid var(--borda); border-radius: 2px; font-size: 11.5px; font-weight: 700; color: var(--medio); }

@@ -119,3 +119,23 @@ test('documentos da Wiki são gravados e recuperados sem rede', async () => {
   assert.equal(lista[0].nome, 'Processo de teste');
   assert.equal(lista[0].atualizadoPor, 'Modo piloto');
 });
+
+
+test('Wikis no piloto compartilham VMware e Servidores e isolam Storage e Client', async () => {
+  const fonte = new FontePiloto();
+  const doc = { id: 'mesmo-id', titulo: 'VMware', descricao: '', secoes: [] };
+  await fonte.salvarWikiDoc(doc);
+  for (const area of ['Storage', 'Client'] as const) {
+    assert.deepEqual(await fonte.wikiDocs(area), []);
+    await fonte.salvarWikiDoc({ ...doc, titulo: area }, area);
+  }
+  await fonte.salvarWikiDoc({ ...doc, titulo: 'Storage', excluido: true }, 'Storage');
+  assert.equal((await fonte.wikiDocs())[0].titulo, 'VMware');
+  assert.equal((await fonte.wikiDocs('Storage'))[0].excluido, true);
+  assert.equal((await fonte.wikiDocs('Client'))[0].titulo, 'Client');
+  assert.equal((await fonte.wikiDocs('Servidores'))[0].titulo, 'VMware');
+  await fonte.salvarWikiDoc({ ...doc, titulo: 'Editado em Servidores' }, 'Servidores');
+  assert.equal((await fonte.wikiDocs())[0].titulo, 'Editado em Servidores');
+  assert.equal((await fonte.wikiDocs('Client'))[0].titulo, 'Client');
+  assert.equal((await fonte.wikiDocs('Storage'))[0].excluido, true);
+});

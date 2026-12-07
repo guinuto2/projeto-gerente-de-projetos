@@ -1,0 +1,141 @@
+/* Projetos da BU Storage: lista em tabela ou quadro. Cantos retos (mesa de controle), cores de status do painel. */
+.stoLista { gap: 14px; }
+
+/* alternância Tabela / Quadro */
+.pjsVista { display: inline-flex; border: 1px solid var(--borda); border-radius: 4px; overflow: hidden; background: var(--superficie); }
+.pjsVista button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 0; background: transparent; color: var(--medio); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.pjsVista button + button { border-left: 1px solid var(--borda); }
+.pjsVista button[aria-pressed="true"] { background: var(--texto); color: var(--superficie); }
+.pjsVista button:hover:not([aria-pressed="true"]) { background: var(--cinza); color: var(--texto); }
+.pjsVista button:focus-visible { outline: 2px solid var(--texto); outline-offset: -3px; }
+
+/* filtros */
+.pjsFiltros { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; border-radius: 4px; }
+.pjsLinhaFiltros { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.pjsLinhaFiltros > .pjsBusca { grid-column: 1 / -1; }
+.pjsFiltros .ctl { width: 100%; min-width: 0; border-radius: 3px; }
+.pjsBusca { position: relative; display: block; }
+.pjsBusca svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--suave); pointer-events: none; }
+.pjsBusca .ctl { padding-left: 34px; }
+.pjsLinhaStatus { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--borda2); }
+.pjsAtalhos { display: flex; flex-wrap: wrap; gap: 6px; }
+.pjsAtalho { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; border: 1px solid var(--borda); border-radius: 3px; background: var(--superficie); color: var(--medio); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pjsAtalho b { min-width: 22px; padding: 1px 6px; border-radius: 2px; background: var(--cinza); color: var(--texto); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.pjsAtalho:hover { border-color: var(--campo); color: var(--texto); }
+.pjsAtalho[aria-pressed="true"] { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); color: var(--texto); background: color-mix(in srgb, var(--c) 9%, var(--superficie)); }
+.pjsAtalho:focus-visible, .pjsOrdem:focus-visible, .pjsLink:focus-visible { outline: 2px solid var(--texto); outline-offset: 2px; }
+.pjsResumo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--medio); font-variant-numeric: tabular-nums; }
+.pjsLink { border: 0; padding: 0; background: none; color: var(--vinho); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pjsExportar { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; border-radius: 3px; }
+
+/* tabela */
+.pjsTabelaCaixa { padding: 0; overflow-x: auto; border-radius: 4px; }
+.pjsTabela { width: 100%; min-width: 980px; border-collapse: collapse; font-size: 13.5px; }
+.pjsTabela th { position: sticky; top: 0; z-index: 1; padding: 10px; background: var(--fundo); border-bottom: 1px solid var(--borda); text-align: left; font-size: 11.5px; font-weight: 700; letter-spacing: .01em; text-transform: uppercase; color: var(--medio); white-space: nowrap; }
+.pjsTabela td { padding: 10px; border-bottom: 1px solid var(--borda2); vertical-align: middle; color: var(--texto); }
+.pjsTabela tbody tr:last-child td { border-bottom: 0; }
+.pjsTabela tbody tr:hover td { background: color-mix(in srgb, var(--cinza) 55%, transparent); }
+.pjsTabela tr.encerrado td { color: var(--medio); }
+.pjsOrdem { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.pjsSeta { color: var(--suave); }
+.pjsSeta.ativa { color: var(--texto); }
+.pjsCliente { min-width: 190px; max-width: 240px; }
+.c-at { white-space: nowrap; }
+.pjsClienteNome { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--texto); }
+.pjsProjeto { display: block; margin-top: 2px; font-size: 12.5px; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjsAlerta { flex-shrink: 0; color: #B42318; }
+.pjsPassos { max-width: 180px; color: var(--medio) !important; }
+.pjsData { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pjsSuave { color: var(--suave); }
+
+.pjsFab { display: inline-flex; align-items: center; gap: 7px; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pjsFab b { flex-shrink: 0; min-width: 28px; padding: 2px 5px; border: 1px solid var(--borda); border-radius: 2px; background: var(--fundo); font-size: 10.5px; font-weight: 800; letter-spacing: .03em; text-align: center; color: var(--texto); }
+.pjsFab.mini { font-size: 12px; color: var(--medio); }
+
+.pjsStatus { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.pjsChip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 2px; background: color-mix(in srgb, var(--c) 12%, var(--superficie)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--superficie)); font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--texto); }
+.pjsChip .stoSw, .pjsAtalho .stoSw, .pjsColTit .stoSw { width: 8px; height: 8px; border-radius: 1px; }
+.pjsPerdido { display: inline-block; padding: 1px 6px; border-radius: 2px; background: var(--cinza); font-size: 11.5px; font-weight: 600; color: var(--medio); }
+
+/* medidor de atualização */
+.pjsAtual { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pjsSinal { display: inline-flex; align-items: center; gap: 3px; height: 16px; }
+.pjsSinal i { width: 5px; height: 14px; border-radius: 2px; background: var(--borda); }
+.pjsAtual.n4 .on, .pjsAtual.n3 .on { background: var(--st-concluido); }
+.pjsAtual.n2 .on { background: var(--st-acompanhar); }
+.pjsAtual.n1 .on { background: var(--st-parado); }
+.pjsAtual.n1 { color: #B42318; font-weight: 600; }
+
+/* quadro */
+.pjsQuadro { display: grid; grid-template-columns: repeat(5, minmax(196px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 4px; align-items: start; }
+.pjsColuna { display: flex; flex-direction: column; min-width: 0; background: var(--fundo); border: 1px solid var(--borda); border-top: 3px solid var(--c); border-radius: 3px; }
+.pjsColTit { display: flex; align-items: center; gap: 7px; margin: 0; padding: 10px 12px; font-size: 13.5px; font-weight: 700; border-bottom: 1px solid var(--borda); }
+.pjsColTit b { margin-left: auto; font-size: 12.5px; color: var(--medio); font-variant-numeric: tabular-nums; }
+.pjsColCartoes { display: flex; flex-direction: column; gap: 8px; padding: 8px; max-height: calc(100vh - 330px); min-height: 80px; overflow-y: auto; }
+.pjsVazio { margin: 8px 4px; font-size: 13px; color: var(--suave); }
+.pjsCartao { display: flex; flex-direction: column; gap: 6px; padding: 10px 11px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 3px; font-size: 13px; }
+.pjsCartao.atrasado { border-left: 3px solid #B42318; }
+.pjsCartao .pjsProjeto { margin-top: -3px; white-space: normal; }
+.pjsCartao .pjsPerdido { align-self: flex-start; }
+.pjsCartaoPassos { padding: 5px 7px; background: var(--fundo); border-radius: 2px; font-size: 12.5px; color: var(--medio); }
+.pjsCartaoPe { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.pjsCartaoResp { font-weight: 600; color: var(--medio); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+:root[data-theme="dark"] .pjsAlerta, :root[data-theme="dark"] .pjsAtual.n1 { color: #F97066; }
+:root[data-theme="dark"] .pjsCartao.atrasado { border-left-color: #F97066; }
+
+@media (max-width: 1180px) { .pjsLinhaFiltros { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px), (max-height: 560px) and (pointer: coarse) {
+  .pjsLinhaFiltros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* tabela vira lista de cartões: cliente, status e atualização, responsável e fabricante, próximos passos */
+  .pjsTabelaCaixa { overflow: visible; }
+  .pjsTabela { min-width: 0; }
+  .pjsTabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .pjsTabela, .pjsTabela tbody { display: block; }
+  .pjsTabela tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "cli cli" "st at" "resp fab" "pas pas"; gap: 8px 12px; padding: 12px 14px; border-bottom: 1px solid var(--borda2); }
+  .pjsTabela tbody tr:last-child { border-bottom: 0; }
+  .pjsTabela td { display: block; padding: 0; border: 0; min-width: 0; max-width: none; }
+  .pjsTabela .c-cli { grid-area: cli; } .pjsTabela .c-st { grid-area: st; } .pjsTabela .c-at { grid-area: at; align-self: center; }
+  .pjsTabela .c-resp { grid-area: resp; color: var(--medio); } .pjsTabela .c-fab { grid-area: fab; } .pjsTabela .c-pas { grid-area: pas; }
+  .pjsTabela .c-com, .pjsTabela .c-ed { display: none; }
+  .pjsTabela .c-pas:has(.pjsSuave) { display: none; }
+  .pjsProjeto { white-space: normal; }
+  .pjsResumo { width: 100%; }
+  .pjsExportar { margin-left: auto; }
+  .pjsQuadro { grid-template-columns: repeat(5, 82vw); scroll-snap-type: x mandatory; }
+  .pjsColuna { scroll-snap-align: start; }
+  .pjsColCartoes { max-height: none; }
+  .stoAcoes { width: 100%; }
+}
+
+/* linha e cartão clicáveis: abrem o projeto no painel lateral */
+.pjsLinha, .pjsCartao { cursor: pointer; }
+.pjsLinha:focus-visible { outline: 2px solid var(--texto); outline-offset: -2px; }
+.pjsCartao:hover { border-color: var(--campo); }
+.pjsCartao:focus-visible { outline: 2px solid var(--texto); outline-offset: 1px; }
+.stoDrTopo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pjsFiltroCliente { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--borda); border-radius: 3px; background: var(--fundo); color: var(--texto); }
+.pjsFiltroCliente button { border: 0; background: none; width: 22px; height: 22px; cursor: pointer; color: var(--medio); font-size: 16px; line-height: 1; border-radius: 2px; }
+.pjsFiltroCliente button:hover { background: var(--cinza); color: var(--texto); }
+
+/* painel lateral do projeto: cantos retos, faixa na cor do status, dados em grade de células */
+.drawer.stoDrawer { border-radius: 0; border-left: 1px solid var(--borda); border-top: 4px solid var(--c); }
+.stoDrawer .drCab { padding: 18px 22px 16px; background: var(--fundo); }
+.stoDrawer .drCab .h3 { font-size: 18px; }
+.stoDrawer .fechar { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--borda); border-radius: 3px; background: var(--superficie); font-size: 20px; }
+.stoDrawer .fechar:hover { border-color: var(--campo); }
+.stoDrawer .drCorpo { padding: 18px 22px; }
+.stoDrawer .drPe { padding: 12px 22px; background: var(--fundo); }
+.stoDrawer .drPe .btn { border-radius: 3px; }
+.stoDrawer .visaoGrade { gap: 1px; background: var(--borda2); border: 1px solid var(--borda); border-radius: 3px; overflow: hidden; }
+.stoDrawer .visaoLinha { padding: 9px 12px; background: var(--superficie); }
+.stoDrawer .visaoLinha > span { font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; }
+.stoDrawer .visaoLinha > div { font-size: 13.5px; }
+.stoDrBloco { padding: 10px 12px; border: 1px solid var(--borda); border-left: 3px solid var(--texto); border-radius: 0 3px 3px 0; }
+.stoDrBloco .sub { font-size: 11.5px; text-transform: uppercase; letter-spacing: .03em; font-weight: 600; }
+.stoDrawer .stp { border-radius: 2px; }
+.stoDrawer .visaoLinha:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Última atualização: centralizar o cabeçalho e o medidor nas tabelas de Projetos e Clientes. */
+.pjsTabela thead th:last-child, .pjsTabela td.c-at { text-align: center; vertical-align: middle; }
+.pjsTabela td.c-at .pjsAtual, .pjsTabela th:last-child .pjsOrdem { justify-content: center; }

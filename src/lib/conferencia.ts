@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from './permissoes';
 import type { FormProjeto } from '../components/novo/formulario';
 import type { PessoaApp } from './pessoas';
 
@@ -7,7 +8,7 @@ const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * Confere as pessoas do projeto antes de gravar: e-mails válidos (erro), e — como avisos — e-mail diferente do cadastrado na
- * lista Portal Tecnicos, domínio fora do padrão da Systech, e-mail repetido, gerente que não é PMO, arquiteto que não é técnico,
+ * cadastro correspondente, domínio fora do padrão da Systech, e-mail repetido, gerente que não é PMO, arquiteto que não é técnico,
  * equipe sem técnico e pessoas que ainda não têm acesso ao site no SharePoint.
  */
 export function conferirEquipe(f: FormProjeto, pessoas: PessoaApp[], usuariosSite: Set<string> | null): { erros: string[]; avisos: string[] } {
@@ -34,16 +35,16 @@ export function conferirEquipe(f: FormProjeto, pessoas: PessoaApp[], usuariosSit
     if (email) {
       vistos.set(email, norm(nome));
       const cad = porNome(nome);
-      if (cad?.email && cad.email !== email) avisos.push(`${nome}: o e-mail na equipe (${email}) é diferente do cadastrado na lista Portal Tecnicos (${cad.email})`);
+      if (cad?.email && cad.email !== email) avisos.push(`${nome}: o e-mail na equipe (${email}) é diferente do cadastrado no portal (${cad.email})`);
       if (norm(m.empresa || '') === 'systech' && !email.endsWith('@' + DOMINIO_SYSTECH)) avisos.push(`${nome}: e-mail fora do domínio @${DOMINIO_SYSTECH} (${email})`);
       if (usuariosSite && !usuariosSite.has(email)) avisos.push(`${nome} (${email}) ainda não tem acesso ao site no SharePoint — dê acesso para ele ver o projeto`);
     }
   }
   const gp = f.gerente.trim();
   if (gp && pessoas.some(p => p.papeis.includes('PMO')) && !pessoas.some(p => p.papeis.includes('PMO') && norm(p.nome) === norm(gp)))
-    avisos.push(`o gerente de projeto (${gp}) não está como PMO na lista Portal Tecnicos`);
+    avisos.push(`o gerente de projeto (${gp}) não está ativo na lista Portal PMO`);
   const arq = f.arquiteto.trim();
-  if (arq && !pessoas.some(p => p.papeis.includes('Técnico') && norm(p.nome) === norm(arq))) avisos.push(`o arquiteto (${arq}) não está como técnico na lista Portal Tecnicos`);
+  if (arq && !pessoas.some(p => p.papeis.some(ehTecnicoImplementacao) && norm(p.nome) === norm(arq))) avisos.push(`o arquiteto (${arq}) não está como técnico na lista Portal Tecnicos`);
   if (!f.equipe.some(m => /t[eé]cnico|arquiteto/i.test(m.funcao) && m.nome.trim())) avisos.push('a equipe ainda não tem nenhum técnico nem arquiteto');
   return { erros, avisos };
 }

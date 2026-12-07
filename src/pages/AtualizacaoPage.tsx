@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../lib/permissoes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { Atividade, StatusAtividade } from '../types/models';
@@ -52,10 +53,10 @@ export function AtualizacaoPage() {
   const meuEmail = (identidade.email || '').toLowerCase();
   const minhasSubs: ItemSemana[] = useMemo(() => visiveis.flatMap(p => (dados.atividades[p.codigo] || [])
     .filter(a => a.pai && a.responsavel && a.responsavel.toLowerCase() === (meuEmail || p.equipe.find(m => m.nome === identidade.nome)?.email?.toLowerCase() || '#')
-      && a.status !== 'Concluído' && a.status !== 'Cancelado' && (papel !== 'Técnico' || lancadaParaTecnico(a)))
+      && a.status !== 'Concluído' && a.status !== 'Cancelado' && (!ehTecnicoImplementacao(papel) || lancadaParaTecnico(a)))
     .map(a => ({ projeto: p, atividade: a }))), [visiveis, dados, meuEmail, identidade.nome, papel]);
   // todas as atividades da semana + as subatividades em que a pessoa é responsável (mesmo fora da semana)
-  const ehTecnico = papel === 'Técnico';
+  const ehTecnico = ehTecnicoImplementacao(papel);
   // técnico: só subatividades abertas dos projetos em que está (as dele primeiro, depois atrasadas, depois por data)
   const subsDosMeusProjetos: ItemSemana[] = useMemo(() => {
     const minhas = new Set(minhasSubs.map(s => `${s.projeto.codigo}|${s.atividade.codigo}`));

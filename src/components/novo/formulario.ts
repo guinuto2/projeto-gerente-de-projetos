@@ -1,6 +1,6 @@
 import { faltasFaturamento, faltasParceiro } from '../../lib/validacoes';
 import type { Atividade, Dados, Fase, Gate, MembroEquipe, Nivel, NovoProjeto, Risco, SituacaoCadastro, Tecnico } from '../../types/models';
-import { gerentesParaCadastro, tecnicoPorNome } from '../../lib/pessoas';
+import { gerentesDoCadastro, tecnicoPorNome } from '../../lib/pessoas';
 import { dia, diasUteis, diaUtil, diferencaDiasCorridos, linhas, somarDiasCorridos, somarDiasUteis, hojeIso } from '../../lib/datas';
 import { CRONOGRAMA_SYSTECH, RISCOS_SYSTECH } from '../../lib/modeloSystech';
 import { NUMERO_FASE, codigoDaFase } from '../../lib/constantes';
@@ -102,7 +102,7 @@ export function validar(f: FormProjeto, d: Dados, _hoje: string): string[] {   /
   if (!f.modeloFaturamento) e.push('escolha o modelo de faturamento');
   e.push(...faltasFaturamento(f), ...faltasParceiro(f));
   if (!f.gerente.trim()) e.push('informe o gerente do projeto');
-  else if (!tecnicoPorNome(gerentesParaCadastro(d.tecnicos || []), f.gerente)) e.push('escolha um gerente ativo com função Gerente no Portal Tecnicos');
+  else if (!tecnicoPorNome(gerentesDoCadastro(d), f.gerente)) e.push('escolha um gerente ativo no Portal PMO');
   if (!f.inicio || !f.termino) e.push('informe início e término');
   else if (f.termino < f.inicio) e.push('o término do projeto é antes do início');
   if (!f.objetivo.trim()) e.push('descreva o objetivo');
@@ -113,13 +113,13 @@ export function validar(f: FormProjeto, d: Dados, _hoje: string): string[] {   /
   const tarefas = (f.tarefasModelo || []).filter(t => at.some(a => a.codigo === t.pai));
   if (tarefas.some(t => { const pai = at.find(a => a.codigo === t.pai)!; return !t.inicio || !t.termino || t.termino < t.inicio || t.inicio < pai.inicio || t.termino > pai.termino; })) e.push('confira as datas das subatividades e os limites das atividades principais');
   if ([...at, ...tarefas].some(a => (f.inicio && a.inicio && a.inicio < f.inicio) || (f.termino && a.termino && a.termino > f.termino))) e.push('confira se as atividades e subatividades estão no período do projeto');
-  const emails = montarEquipe(f, d.tecnicos || []).map(m => m.email.trim().toLowerCase());
+  const emails = montarEquipe(f, d.tecnicos || [], false, d.pmos).map(m => m.email.trim().toLowerCase());
   if ([...at, ...tarefas].some(a => a.responsavel && !emails.includes(a.responsavel.trim().toLowerCase()))) e.push('confira os responsáveis do cronograma na equipe do projeto');
   return e;
 }
 
 /** Converte o formulário no projeto completo (atividades viram baseline; gates G1–G4 criados). */
-export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnicos: Tecnico[] = []): NovoProjeto {
+export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnicos: Tecnico[] = [], pmos?: Tecnico[]): NovoProjeto {
   const codigo = f.codigo.trim().toUpperCase();
   const atividades: Atividade[] = f.atividades.filter(a => a.nome.trim()).map(a => ({
     codigo: a.codigo, nome: a.nome.trim(), fase: a.fase, equipe: a.equipe.trim() || 'Systech',
@@ -151,7 +151,7 @@ export function montarProjeto(f: FormProjeto, situacao: SituacaoCadastro, tecnic
       inicio: f.inicio, terminoBaseline: f.termino, terminoPrevisto: f.termino, objetivo: f.objetivo.trim(),
       escopoIncluido: linhas(f.escopoIncluido), escopoExcluido: linhas(f.escopoExcluido), premissas: linhas(f.premissas),
       dependencias: linhas(f.dependencias), restricoes: linhas(f.restricoes), numeros: null,
-      equipe: montarEquipe(f, tecnicos, situacao === 'Rascunho'),
+      equipe: montarEquipe(f, tecnicos, situacao === 'Rascunho', pmos),
       fases: [
         gate('Iniciação', 'G1', 'G1 · Termo de abertura aprovado', fimDaFase('Iniciação') || f.inicio, 'Aprovação do termo de abertura pelo PMO.', situacao === 'Em aprovação' ? 'Aguardando aprovação' : 'Pendente'),
         gate('Planejamento', 'G2', 'G2 · Linha de base aprovada', fimDaFase('Planejamento')),
@@ -187,12 +187,16 @@ export function riscosModelo(): LinhaRisco[] {
 }
 
 /** Equipe informada + GP e arquiteto (se ainda não estiverem na lista). */
-export function montarEquipe(f: FormProjeto, tecnicos: Tecnico[] = [], preservarIncompletos = false): MembroEquipe[] {
+export function montarEquipe(f: FormProjeto, tecnicos: Tecnico[] = [], preservarIncompletos = false, pmos?: Tecnico[]): MembroEquipe[] {
   const lista = f.equipe.filter(m => preservarIncompletos || m.nome.trim()).map(m => ({ nome: m.nome.trim(), funcao: m.funcao.trim(), empresa: m.empresa.trim(), email: m.email.trim(), ...(m.telefone?.trim() ? { telefone: m.telefone.trim() } : {}) }));
   const tem = (n: string) => lista.some(m => m.nome.toLowerCase() === n.toLowerCase());
   const extra: MembroEquipe[] = [];
-  // gerente e arquiteto que estão na tabela de técnicos entram com o e-mail de lá
-  if (f.gerente.trim() && !tem(f.gerente.trim())) extra.push({ nome: f.gerente.trim(), funcao: 'Gerente de projeto', empresa: 'Systech', email: tecnicoPorNome(tecnicos, f.gerente)?.email || '' });
+  // O gerente vem de Portal PMO; arquiteto continua na tabela técnica.
+  const gp = tecnicoPorNome(pmos === undefined ? tecnicos : gerentesDoCadastro({ tecnicos, pmos }), f.gerente);
+  if (pmos !== undefined && gp) {
+    for (const m of lista) if (m.nome.toLowerCase() === f.gerente.trim().toLowerCase() && /gerente|^gp$/i.test(m.funcao)) m.email = gp.email;
+  }
+  if (f.gerente.trim() && !tem(f.gerente.trim())) extra.push({ nome: f.gerente.trim(), funcao: 'Gerente de projeto', empresa: 'Systech', email: gp?.email || '' });
   if (f.arquiteto.trim() && !tem(f.arquiteto.trim())) {
     extra.push({ nome: f.arquiteto.trim(), funcao: 'Arquiteto', empresa: 'Systech', email: f.arquitetoEmail || tecnicoPorNome(tecnicos, f.arquiteto)?.email || '' });
   }

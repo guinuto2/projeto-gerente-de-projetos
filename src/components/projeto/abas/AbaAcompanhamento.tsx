@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../../lib/permissoes';
 import { Fragment, useState } from 'react';
 import type { Atividade, Projeto } from '../../../types/models';
 import { usePortal } from '../../../state/PortalContext';
@@ -19,7 +20,7 @@ export function AbaAcompanhamento({ projeto: p }: { projeto: Projeto }) {
   const [aberta, setAberta] = useState<string | null>(null);
   const todas = dados.atividades[p.codigo] || [];
   const { papel } = usePapel();
-  const subs = todas.filter(a => a.pai && (papel !== 'Técnico' || lancadaParaTecnico(a)));
+  const subs = todas.filter(a => a.pai && (!ehTecnicoImplementacao(papel) || lancadaParaTecnico(a)));
   const passa = (a: Atividade) => filtro === 'Todas' || (filtro === 'Concluídas' ? a.status === 'Concluído' : a.status !== 'Concluído' && a.status !== 'Cancelado');
   const principais = todas.filter(a => !a.pai && subs.some(s => s.pai === a.codigo && passa(s)));
   const nome = (email?: string) => (email ? p.equipe.find(m => m.email.toLowerCase() === email.toLowerCase())?.nome || email : '—');

@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../lib/permissoes';
 import { useEffect, useState } from 'react';
 import { useToast } from '../state/ToastContext';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -53,17 +54,17 @@ export function ProjetoPage() {
   const patrocinador = ehPatrocinador(papel);
   const abas: Aba[] = [
     ...(patrocinador ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
-    { id: 'cronograma', rotulo: papel === 'Técnico' ? 'Cronograma' : 'Ciclo de vida', contagem: macro(dados, p.codigo).length },
+    { id: 'cronograma', rotulo: ehTecnicoImplementacao(papel) ? 'Cronograma' : 'Ciclo de vida', contagem: macro(dados, p.codigo).length },
     // PMO: a mesma aba Tarefas dos patrocinadores (kanban por andamento e lista), depois do Ciclo de vida
     ...(papel === 'PMO' ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
-    ...(papel === 'Técnico' ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
+    ...(ehTecnicoImplementacao(papel) ? [{ id: 'tarefas', rotulo: 'Tarefas' }] : []),
     { id: 'dashboard', rotulo: 'Dashboard' },
     { id: 'riscos', rotulo: 'Riscos', contagem: riscosAbertos(dados, p.codigo).length },
-    { id: 'pendencias', rotulo: papel === 'Técnico' ? 'Decisões' : 'Pendências e decisões',
-      contagem: papel === 'Técnico' ? (dados.decisoes[p.codigo] || []).length : pendenciasAbertas(dados, p.codigo).length },
+    { id: 'pendencias', rotulo: ehTecnicoImplementacao(papel) ? 'Decisões' : 'Pendências e decisões',
+      contagem: ehTecnicoImplementacao(papel) ? (dados.decisoes[p.codigo] || []).length : pendenciasAbertas(dados, p.codigo).length },
     { id: 'escopo', rotulo: 'Escopo e premissas' },
     { id: 'documentos', rotulo: 'Documentos' },
-    { id: 'acompanhamento', rotulo: 'Acompanhamento' },
+    { id: 'acompanhamento', rotulo: 'Acompanhamento', contagem: (dados.atividades[p.codigo] || []).filter(a => a.pai && a.status !== 'Concluído' && a.status !== 'Cancelado').length },
     { id: 'historico', rotulo: 'Histórico' }
   ];
   // o técnico não vê escopo, riscos, pendências nem o histórico
@@ -75,10 +76,10 @@ export function ProjetoPage() {
     { id: 'cronograma', rotulo: 'Cronograma' }
   ];
   const OCULTAS_PATROCINADOR = ['dashboard', 'riscos', 'escopo'];
-  const abasVisiveis = papel === 'Cliente' ? ABAS_CLIENTE : papel === 'Técnico' ? abas.filter(a => !OCULTAS_TECNICO.includes(a.id)) :
+  const abasVisiveis = papel === 'Cliente' ? ABAS_CLIENTE : ehTecnicoImplementacao(papel) ? abas.filter(a => !OCULTAS_TECNICO.includes(a.id)) :
     patrocinador ? abas.filter(a => !OCULTAS_PATROCINADOR.includes(a.id)) : abas;
   const abaPedida = aba === 'decisoes' ? 'pendencias' : aba;   // links antigos da aba Decisões
-  const abaAtiva = abasVisiveis.some(a => a.id === abaPedida) ? abaPedida : (patrocinador || papel === 'Técnico' ? 'tarefas' : papel === 'Cliente' ? 'atividades' : 'cronograma');
+  const abaAtiva = abasVisiveis.some(a => a.id === abaPedida) ? abaPedida : (patrocinador || ehTecnicoImplementacao(papel) ? 'tarefas' : papel === 'Cliente' ? 'atividades' : 'cronograma');
   const irAba = (id: string) => navegar(`/projeto/${encodeURIComponent(p.codigo)}/${id}`);
   const selecionarFase = (f: Fase | null) => { setFaseSel(f); if (abaAtiva !== 'cronograma') irAba('cronograma'); };
   const criadoPorMim = !!p?.criadoPor && [usuario, meuEmail].some(x => x && x.toLowerCase() === p.criadoPor!.toLowerCase());
@@ -135,7 +136,7 @@ export function ProjetoPage() {
           {abaAtiva === 'riscos' && <AbaRiscos projeto={p} />}
           {abaAtiva === 'pendencias' && (
             <div className="secoesAba">
-              {papel !== 'Técnico' && (
+              {!ehTecnicoImplementacao(papel) && (
                 <section>
                   <h2 className="h3 secaoTitulo">Pendências <span className="cnt">{pendenciasAbertas(dados, p.codigo).length} abertas</span></h2>
                   <AbaPendencias projeto={p} />

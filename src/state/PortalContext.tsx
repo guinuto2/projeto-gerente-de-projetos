@@ -1,11 +1,16 @@
+import { AREAS_TECNICAS, areaDoPapel, avisoDaArea, type AreaTecnica } from '../lib/areasTecnicas';
+import { lerCargaArea, mesclarCargaArea, type CacheArea, type CargaArea } from './cargaAreas';
+import type { ProjetoStorage } from '../lib/painelStorage';
+import { emailsPmo, emailsPatrocinio, emailsEquipeCadastro } from '../lib/destinatariosAdministrativos';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { comResponsavelHerdado } from '../lib/responsavel';
-import type { Arquivo, Atividade, Dados, Gate, NovaReuniao, NovoProjeto, Notificacao, Pendencia, Projeto, RegistroHistorico, Risco, Tecnico } from '../types/models';
+import type { Arquivo, Atividade, Dados, Gate, NovaReuniao, NovoProjeto, Notificacao, Pendencia, Projeto, RegistroHistorico, Risco } from '../types/models';
 import { atividadesImportadas, conferirHistoricoImportado, conferirImportacaoExistente, lerCronogramaJson, faseInicialImportada, gatesAnterioresImportacao, gateInicialImportado, INFO_GATE_IMPORTADO } from '../lib/importarCronograma';
 import type { CronogramaImportado } from '../lib/importarCronograma';
 import { PROXIMA_FASE } from '../lib/constantes';
 import { diasUteis } from '../lib/datas';
 import type { FonteDados } from '../services/FonteDados';
+import type { CadastrosStorage } from '../lib/projetosStorage';
 import { criarFonte } from '../services/criarFonte';
 import { config } from '../config/config';
 import { chaveAtividade, montarEventoAtividade, validarOpcoesAgenda, type EventoAgenda, type OpcoesAgenda } from '../lib/agenda';
@@ -23,12 +28,16 @@ import { lancadaParaTecnico } from '../lib/dependencias';
 import { ConflitoEdicao } from '../services/FonteSharePoint';
 import { CAMPOS_STATUS, checklistGate, conferirDatas, conferirLiberacaoAtividade, conferirPercentualSubatividade, conferirStatus, riscoAltoSemMitigacao } from '../lib/validacoes';
 import { pendenciasCadastroPersistido, pendenciasRascunho } from '../lib/rascunho';
-import { pessoasDaLista, type PessoaApp } from '../lib/pessoas';
-import { PAPEIS, papelDaFuncao, type Papel } from '../lib/permissoes';
+import { pessoasDoCadastro, type PessoaApp } from '../lib/pessoas';
+import { PAPEIS, expandirPapeis, papelDaFuncao, nomePapel, ehTecnicoImplementacao, ehTecnicoNovaArea, type Papel } from '../lib/permissoes';
 import { useToast } from './ToastContext';
-import { ehPatrocinador, patrocinadorPodeVer, emailsPatrocinadoresDoProjeto, emailsEquipePermitida, notificacaoVisivelPatrocinador, dadosParaPatrocinador } from '../lib/patrocinadores';
+import { ehPatrocinador, patrocinadorPodeVer, notificacaoVisivelPatrocinador, dadosParaPatrocinador } from '../lib/patrocinadores';
 import { Carregando } from '../components/ui/Carregando';
 import { Mensagem } from '../components/ui/Mensagem';
+
+function dadosAreaVazios(): Dados {
+  return { referencia: '', projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos: [], pmos: [], patrocinadores: [] };
+}
 
 interface PortalValor {
   fonte: FonteDados;
@@ -40,6 +49,11 @@ interface PortalValor {
   /** alguma gravação ou leitura em andamento (mostra a barrinha de carregamento no topo) */
   ocupado: boolean;
   atualizadoEm: string;
+  /** Cadastros pré-carregados da BU Storage; null indica que ainda não houve leitura bem-sucedida. */
+  cadastrosStorage: CadastrosStorage | null;
+  erroCadastrosStorage: string;
+  projetosStorage: ProjetoStorage[] | null;
+  erroProjetosStorage: string;
   atualizar(manual?: boolean): Promise<void>;
   salvarAtividade(cod: string, codigo: string, campos: Partial<Atividade>): Promise<void>;
   salvarRisco(cod: string, codigo: string, campos: Partial<Risco>): Promise<void>;
@@ -67,7 +81,7 @@ interface PortalValor {
   reenviarHistorico(): Promise<number>;
   /** lança para o técnico as subatividades ainda não lançadas (e avisa por e-mail cada técnico) */
   lancarTarefas(cod: string, codigos: string[]): Promise<void>;
-  /** pessoas para o cadastro (lista Portal Tecnicos), com o perfil de cada uma pela função */
+  /** pessoas para o cadastro, com os perfis dos respectivos cadastros */
   pessoasApp: PessoaApp[];
   /** envia agora o status report do projeto (versão interna e versão do cliente); devolve os destinatários */
   enviarStatusReport(cod: string): Promise<string[]>;
@@ -166,30 +180,12 @@ export function testeReuniao(): string[] | null {
   return alvo ? alvo.split(/[,;]/).map(x => x.trim()).filter(Boolean) : null;
 }
 
-/**
- * Destinatários por papel. Ordem: (1) quem tem o papel na equipe do projeto; (2) quem tem a função na lista Portal Tecnicos;
- * (3) só em último caso, o endereço fixo do config.js (emailPatrocinador / emailPmo).
- */
-let pessoasAtuais: Tecnico[] = [];   // lista Portal Tecnicos (atualizada pelo portal a cada leitura)
-const daLista = (papel: 'PMO') => pessoasDaLista(pessoasAtuais).filter(x => x.papeis.includes(papel) && x.email).map(x => x.email);
-/** Gerente do projeto: membro da equipe com função de gerente (ou com o nome do gerente). */
-function emailDoGp(p: Projeto): string {
-  const m = p.equipe.find(x => x.email && /gerente|^gp$/i.test(x.funcao)) || p.equipe.find(x => x.email && x.nome.trim().toLowerCase() === p.gerente.trim().toLowerCase());
-  return m?.email || '';
+/** Destinatários administrativos consultados nos cadastros oficiais da leitura atual. */
+function pmosDe(d: Dados, p?: Projeto): string {
+  return emailsPmo(d, p, config.emailPmo).join(', ');
 }
-/** PMO de um projeto: o gerente dele; sem gerente com e-mail, os PMOs da lista Portal Tecnicos. Sem projeto: todos os PMOs. */
-function pmosDe(p?: Projeto): string {
-  const gp = p ? emailDoGp(p) : '';
-  if (gp) return gp;
-  const l = daLista('PMO');
-  return l.length ? l.join(', ') : (config.emailPmo || '');
-}
-/** Destinatários patrocinadores por tipo do projeto; exige função explícita no Portal Tecnicos.
- * Não usa o e-mail genérico de config.js, que poderia enviar um projeto alheio ao patrocinador VMware.
- */
-function patrocinadoresDe(p?: Projeto): string {
-  if (!p) return '';
-  return emailsPatrocinadoresDoProjeto(p, pessoasAtuais).join(', ');
+function patrocinadoresDe(d: Dados, p?: Projeto): string {
+  return p ? emailsPatrocinio(d, p).join(', ') : '';
 }
 /** Destinatários sem repetição; em teste (emailSomentePara) tudo vai para um endereço só. */
 function destinatarios(...grupos: string[]): string {
@@ -238,11 +234,11 @@ function notificar(fonte: FonteDados, para: string, n: { titulo: string; texto: 
 }
 
 /** Status de subatividade mudou: e-mail ao PMO (gerente do projeto), sem travar a gravação. */
-function avisarStatusSubatividade(fonte: FonteDados, p: Projeto | undefined, a: Atividade | undefined, campos: Partial<Atividade>, autor: string, aviso: (m: string) => void) {
+function avisarStatusSubatividade(fonte: FonteDados, d: Dados, p: Projeto | undefined, a: Atividade | undefined, campos: Partial<Atividade>, autor: string, aviso: (m: string) => void) {
   if (!p || !a || !a.pai || !campos.status || campos.status === a.status) return;
-  notificar(fonte, pmosDe(p), { titulo: `${a.codigo} · ${a.nome}: ${campos.status}`, texto: `${autor} mudou o status da tarefa de “${a.status}” para “${campos.status}” · ${p.codigo}.`, link: `/projeto/${encodeURIComponent(p.codigo)}`, tipo: 'status' });
+  notificar(fonte, pmosDe(d, p), { titulo: `${a.codigo} · ${a.nome}: ${campos.status}`, texto: `${autor} mudou o status da tarefa de “${a.status}” para “${campos.status}” · ${p.codigo}.`, link: `/projeto/${encodeURIComponent(p.codigo)}`, tipo: 'status' });
   if (!config.emailAoMudarStatusSubatividade || !fonte.enviarEmail) return;
-  const para = destinatarios(pmosDe(p));
+  const para = destinatarios(pmosDe(d, p));
   if (!para) return;
   const { assunto, html } = emailStatusSubatividade(p, a, campos, autor);
   fonte.enviarEmail(assunto, html, para).then(d => aviso(`PMO avisado da mudança de status (${d}).`)).catch(() => undefined);
@@ -262,7 +258,7 @@ async function verificarAtrasos(fonte: FonteDados, d: Dados): Promise<{ cod: str
     const novos = (d.atividades[p.codigo] || []).filter(a =>
       a.status !== 'Concluído' && a.status !== 'Cancelado' && a.termino && a.termino < hoje && a.avisoAtraso !== a.termino);
     if (!novos.length) continue;
-    const para = destinatarios(pmosDe(p));
+    const para = destinatarios(pmosDe(d, p));
     if (!para) continue;   // sem e-mail do PMO: tenta de novo quando houver
     const nome = (e?: string) => (e ? p.equipe.find(m => m.email.toLowerCase() === e.toLowerCase())?.nome || e : '');
     const itens = novos.map(a => ({ a, dias: Math.max(1, diasUteis(a.termino, hoje) - 1), responsavel: nome(a.responsavel) }))
@@ -270,7 +266,7 @@ async function verificarAtrasos(fonte: FonteDados, d: Dados): Promise<{ cod: str
     try {
       const { assunto, html } = emailAtrasos(p, itens);
       await fonte.enviarEmail(assunto, html, para);
-      notificar(fonte, pmosDe(p), { titulo: `${itens.length} atividade(s) atrasada(s) · ${p.codigo}`, texto: itens.slice(0, 3).map(x => `${x.a.codigo} ${x.a.nome}`).join(' · ') + (itens.length > 3 ? ' …' : ''), link: `/projeto/${encodeURIComponent(p.codigo)}`, tipo: 'atraso' });
+      notificar(fonte, pmosDe(d, p), { titulo: `${itens.length} atividade(s) atrasada(s) · ${p.codigo}`, texto: itens.slice(0, 3).map(x => `${x.a.codigo} ${x.a.nome}`).join(' · ') + (itens.length > 3 ? ' …' : ''), link: `/projeto/${encodeURIComponent(p.codigo)}`, tipo: 'atraso' });
       // cada técnico recebe só as tarefas atrasadas dele
       const porTecnico = new Map<string, typeof itens>();
       for (const it of itens) if (it.a.responsavel && lancadaParaTecnico(it.a)) porTecnico.set(it.a.responsavel.toLowerCase(), [...(porTecnico.get(it.a.responsavel.toLowerCase()) || []), it]);
@@ -296,7 +292,7 @@ async function verificarAtrasos(fonte: FonteDados, d: Dados): Promise<{ cod: str
 async function enviarStatusReport(fonte: FonteDados, d: Dados, p: Projeto): Promise<string[]> {
   if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
   const hoje = fonte.hoje(), enviados: string[] = [];
-  const interno = destinatarios(pmosDe(p), patrocinadoresDe(p));
+  const interno = destinatarios(pmosDe(d, p), patrocinadoresDe(d, p));
   if (interno) { const r = montarStatusReport(p, d, hoje, 'equipe'); await fonte.enviarEmail(r.assunto, r.html, interno); enviados.push(interno); }
   const cliente = destinatarios(emailsDoCliente(p));
   if (cliente) { const r = montarStatusReport(p, d, hoje, 'cliente'); await fonte.enviarEmail(r.assunto, r.html, cliente); enviados.push(cliente); }
@@ -368,7 +364,7 @@ function garantirGates(fonte: FonteDados, d: Dados): Promise<Dados> {
   return tarefa;
 }
 
-const assinar = (d: Dados) => JSON.stringify([d.projetos, d.atividades, d.riscos, d.pendencias, d.decisoes, d.tecnicos]);
+const assinar = (d: Dados) => JSON.stringify([d.projetos, d.atividades, d.riscos, d.pendencias, d.decisoes, d.tecnicos, d.pmos, d.patrocinadores]);
 type ChaveItens = 'atividades' | 'riscos' | 'pendencias';
 
 /** Copia os dados trocando os campos de um item (sem mutar o estado anterior). */
@@ -384,7 +380,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [erro, setErro] = useState('');
   const [usuario, setUsuario] = useState('');
   const [sincronizando, setSincronizando] = useState(false);
+  const [cacheAreas, setCacheAreas] = useState<Partial<Record<AreaTecnica, CacheArea>>>({});
   const { papel, definirDisponiveis, semPerfil } = usePapel();
+  const area = areaDoPapel(papel);
+  const aplicarArea = useCallback((a: AreaTecnica, carga: CargaArea) => {
+    setCacheAreas(prev => ({ ...prev, [a]: mesclarCargaArea(prev[a], carga) }));
+  }, []);
   /** "hoje" é relido a cada minuto: se o portal ficar aberto de um dia para o outro, a linha de hoje acompanha */
   const [hojeAtual, setHojeAtual] = useState('');
   useEffect(() => {
@@ -393,26 +394,27 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     const t = window.setInterval(() => setHojeAtual(h => (fonte.hoje() !== h ? fonte.hoje() : h)), 60000);
     return () => window.clearInterval(t);
   }, [fonte]);
-  useEffect(() => { pessoasAtuais = dados?.tecnicos || []; }, [dados?.tecnicos]);
-  /** pessoas para o cadastro de projetos: lista Portal Tecnicos, pela função (Técnico/Arquiteto, PMO/Gerente de projeto, Patrocinador) */
-  const pessoasApp = useMemo<PessoaApp[]>(() => pessoasDaLista(dados?.tecnicos || []), [dados?.tecnicos]);
+  /** Pessoas para o cadastro e conferência, por lista de origem. */
+  const pessoasApp = useMemo<PessoaApp[]>(() => dados ? pessoasDoCadastro(dados) : [], [dados?.tecnicos, dados?.pmos, dados?.patrocinadores]);
   /** cópia dos projetos para a pasta de cada órgão (biblioteca Portal Clientes): republica alguns segundos depois de cada mudança */
   const interno = useRef(false);
+  const somenteNovasAreas = useRef(false);
   useEffect(() => {
-    if (!fonte || !dados || fonte.modo !== 'sharepoint' || fonte.modoCliente || !interno.current || !fonte.publicarParaClientes) return;
+    if (!fonte || !dados || fonte.modo !== 'sharepoint' || fonte.modoCliente || !interno.current || ehTecnicoNovaArea(papel) || !fonte.publicarParaClientes) return;
     const t = window.setTimeout(() => { fonte.publicarParaClientes!(dados).catch(() => undefined); }, 8000);
     return () => window.clearTimeout(t);
-  }, [fonte, dados]);
+  }, [fonte, dados, papel]);
   /** avisos do sino: lidos ao abrir, a cada minuto e logo depois de um aviso criado neste navegador */
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
   useEffect(() => {
-    if (!fonte || !dados || !fonte.notificacoes || fonte.modoCliente) return;   // cliente não tem sino nem acesso às listas
-    const ler = () => { fonte.notificacoes!(fonte.modo === 'sharepoint' ? fonte.email() : '').then(l => { if (l) setNotificacoes(l.filter(n => avisoDentroDoPrazo(n) && notificacaoVisivelPatrocinador(n, papel, dados.projetos))); }).catch(() => undefined); };
+    if (!fonte || !dados || !fonte.notificacoes || fonte.modoCliente) return;
+    let ativo = true;
+    const ler = () => { if (!ativo) return; fonte.notificacoes!(fonte.modo === 'sharepoint' ? fonte.email() : '').then(l => { if (ativo && l) setNotificacoes(l.filter(n => avisoDentroDoPrazo(n) && notificacaoVisivelPatrocinador(n, papel, dados.projetos))); }).catch(() => undefined); };
     ler();
     const t = window.setInterval(ler, 60000);
     const ev = () => window.setTimeout(ler, 600);
     window.addEventListener('portal-notificacoes', ev);
-    return () => { window.clearInterval(t); window.removeEventListener('portal-notificacoes', ev); };
+    return () => { ativo = false; window.clearInterval(t); window.removeEventListener('portal-notificacoes', ev); };
   }, [fonte, dados?.projetos, papel]); // eslint-disable-line react-hooks/exhaustive-deps
   /** situação da gravação do histórico */
   const [statusHistorico, setStatusHistorico] = useState<{ pendentes: number; erro: string }>({ pendentes: lerPendentes().length, erro: '' });
@@ -465,10 +467,26 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const f = await criarFonte();
         const nome = await f.entrar();
         // perfis: no modo conectado, só as funções de aplicativo (App Roles) do Entra ID; no piloto, todos (demonstração)
-        const meus = f.papeis ? f.papeis().map(papelDaFuncao).filter((x): x is Papel => !!x) : PAPEIS;
+        const meus = expandirPapeis(f.papeis ? f.papeis().map(papelDaFuncao).filter((x): x is Papel => !!x) : PAPEIS);
         definirDisponiveis(meus);
         // sem nenhuma função do portal: para aqui (não carrega dados nem roda avisos automáticos)
         if (!meus.length) { if (vivo) { setFonte(f); setUsuario(nome); } return; }
+        // Pré-carrega somente as BUs autorizadas; uma falha não bloqueia as outras experiências.
+        await Promise.all(AREAS_TECNICAS.filter(a => meus.some(p => areaDoPapel(p) === a)).map(async a => {
+          const carga = await lerCargaArea(f, a);
+          if (vivo) aplicarArea(a, carga);
+        }));
+        if (!vivo) return;
+        somenteNovasAreas.current = meus.every(ehTecnicoNovaArea);
+        if (somenteNovasAreas.current) {
+          if (vivo) {
+            setFonte(f); setUsuario(nome);
+            setDados(dadosAreaVazios());
+            ultimaSync.current = Date.now();
+            setAtualizadoEm(horaAgora());
+          }
+          return;
+        }
         // cliente de fora da Systech: lê só a pasta do órgão dele (biblioteca Portal Clientes), sem acesso às listas
         if (f.modo === 'sharepoint' && f.carregarCliente && meus.every(x => x === 'Cliente') && !DOMINIOS_SYSTECH.includes(dominioDe(f.email()))) {
           const dc = await f.carregarCliente();
@@ -476,7 +494,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           setFonte(f); setUsuario(nome); setDados(dc); assinatura.current = assinar(dc); ultimaSync.current = Date.now(); setAtualizadoEm(horaAgora());
           return;
         }
-        interno.current = meus.some(x => x === 'PMO' || x === 'Técnico');
+        interno.current = meus.some(x => x === 'PMO' || ehTecnicoImplementacao(x));
         const d = await garantirGates(f, await f.carregar());
         if (!vivo) return;
         setFonte(f);
@@ -485,7 +503,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         assinatura.current = assinar(d);
         ultimaSync.current = Date.now();
         setAtualizadoEm(horaAgora());
-        if (meus.includes('PMO') || meus.includes('Técnico')) aplicarRemarcadas(f, d);
+        if (meus.includes('PMO') || meus.some(ehTecnicoImplementacao)) aplicarRemarcadas(f, d);
         if (f.modo === 'sharepoint') reenviarPendentes(f);
         if (meus.includes('PMO')) statusReportsDaSemana(f, d).then(r => {
           if (!r.length) return;
@@ -526,17 +544,31 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   };
 
   const atualizar = useCallback(async (manual = false) => {
-    if (!fonte || fonte.modo !== 'sharepoint' || emSync.current) return;
+    if (!fonte || (fonte.modo !== 'sharepoint' && !area)) return;
+    if (!area && somenteNovasAreas.current) return;
+    if (emSync.current) {
+      if (!manual || !area) return;
+      // Um cadastro recém-gravado não pode perder a releitura para uma sincronização anterior.
+      while (emSync.current) await new Promise<void>(resolve => setTimeout(resolve, 100));
+    }
     if (!manual && (document.hidden || editando())) return;
     emSync.current = true;
     setSincronizando(true);
     try {
+      if (area) {
+        const carga = await lerCargaArea(fonte, area);
+        aplicarArea(area, carga);
+        ultimaSync.current = Date.now();
+        setAtualizadoEm(horaAgora());
+        if (manual) toast(carga.projetos.status === 'fulfilled' && (carga.cadastros.status === 'fulfilled' || fonte.modo === 'piloto') ? `Dados de ${area} atualizados.` : `Não foi possível atualizar todos os dados de ${area}.`);
+        return;
+      }
       const novo = fonte.modoCliente && fonte.carregarCliente ? await fonte.carregarCliente() : await garantirGates(fonte, await fonte.carregar());
       const nova = assinar(novo), mudou = nova !== assinatura.current;
       ultimaSync.current = Date.now();
       setAtualizadoEm(horaAgora());
       if (mudou) { setDados(novo); assinatura.current = nova; }
-      if (papel === 'PMO' || papel === 'Técnico') aplicarRemarcadas(fonte, novo);
+      if (papel === 'PMO' || ehTecnicoImplementacao(papel)) aplicarRemarcadas(fonte, novo);
       reenviarPendentes(fonte);
       if (manual) toast(mudou ? 'Dados atualizados do SharePoint.' : 'Nada mudou desde a última leitura.');
       else if (mudou) toast('Há alterações novas no SharePoint. A tela foi atualizada.');
@@ -546,7 +578,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       emSync.current = false;
       setSincronizando(false);
     }
-  }, [fonte, toast, aplicarRemarcadas]);
+  }, [fonte, toast, aplicarRemarcadas, papel, area, aplicarArea]);
 
   // releitura automática: intervalo + ao voltar para a aba
   useEffect(() => {
@@ -570,7 +602,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     const validarAtividade = (cod: string, atv: Atividade, campos: Partial<Atividade>, modo: 'estrutura' | 'reprogramacao'): string[] => {
       const lista = dados.atividades[cod] || [], depois = { ...atv, ...campos } as Atividade;
       const erros = conferirLiberacaoAtividade(projeto(cod), atv, depois, lista);
-      erros.push(...conferirPercentualSubatividade(atv, depois, modo === 'reprogramacao' && papel === 'Técnico'));
+      erros.push(...conferirPercentualSubatividade(atv, depois, modo === 'reprogramacao' && ehTecnicoImplementacao(papel)));
       if (depois.fase !== atv.fase) {
         const listaDepois = lista.map(x => x.codigo === atv.codigo ? depois : x);
         for (const sub of lista.filter(x => x.pai === atv.codigo)) {
@@ -610,8 +642,12 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     };
 
     const v: PortalValor = {
-      fonte, dados: comResponsavelHerdado(dadosParaPatrocinador(dados, papel)), usuario, email: fonte.email(), hoje: hojeAtual || fonte.hoje(), sincronizando, ocupado: emAndamento > 0, atualizadoEm, atualizar,
+      fonte, dados: ehTecnicoNovaArea(papel) ? dadosAreaVazios() : comResponsavelHerdado(dadosParaPatrocinador(dados, papel)), usuario, email: fonte.email(), hoje: hojeAtual || fonte.hoje(), sincronizando, ocupado: emAndamento > 0, atualizadoEm, atualizar,
       bloquear,
+      cadastrosStorage: area ? cacheAreas[area]?.cadastros ?? null : null,
+      erroCadastrosStorage: area ? cacheAreas[area]?.erroCadastros ?? '' : '',
+      projetosStorage: area ? cacheAreas[area]?.projetos ?? null : null,
+      erroProjetosStorage: area ? cacheAreas[area]?.erroProjetos ?? '' : '',
 
       async salvarAtividade(cod, codigo, campos) {
         const atv = (dados.atividades[cod] || []).find(a => a.codigo === codigo)!;
@@ -625,7 +661,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const avisos = validarAtividade(cod, atv, campos, 'estrutura');
         await gravarAtividade(cod, atv, campos);
         if (avisos.length) avisarDepois(avisos);
-        avisarStatusSubatividade(fonte, dados.projetos.find(x => x.codigo === cod), atv, campos, usuario, toast);
+        avisarStatusSubatividade(fonte, dados, dados.projetos.find(x => x.codigo === cod), atv, campos, usuario, toast);
         let novo = comItem<Atividade>(dados, 'atividades', cod, codigo, campos);
         // mudança de fase: as subatividades acompanham a nova fase, mantendo progresso, datas, status e o resto
         if (campos.fase && campos.fase !== atv.fase) {
@@ -764,9 +800,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       },
       async avisarExclusaoProjeto(p, removidos, documentos) {
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
-        const equipe = emailsEquipePermitida(p, pessoasAtuais).join(', ');
-        const para = destinatarios(equipe, pmosDe(p), patrocinadoresDe(p));
-        if (!para) throw new Error('ninguém da equipe tem e-mail e não há PMO nem patrocinador na lista Portal Tecnicos');
+        const equipe = emailsEquipeCadastro(dados, p).join(', ');
+        const para = destinatarios(equipe, pmosDe(dados, p), patrocinadoresDe(dados, p));
+        if (!para) throw new Error('ninguém da equipe tem e-mail e não há PMO nem patrocinador nos cadastros administrativos');
         const { assunto, html } = emailProjetoExcluido(p, usuario, fonte.hoje(), removidos, documentos);
         return fonte.enviarEmail(assunto, html, para);
       },
@@ -781,10 +817,10 @@ export function PortalProvider({ children }: { children: ReactNode }) {
           if (g1) await fonte.salvarGate(p, g1, { situacao: 'Aguardando aprovação' });
           aplicar({ ...dados, projetos: dados.projetos.map(x => x.codigo !== cod ? x : {
             ...x, situacaoCadastro: 'Em aprovação', fases: x.fases.map(g => (g.gate === 'G1' ? { ...g, situacao: 'Aguardando aprovação' } : g)) }) });
-          notificar(fonte, pmosDe(), { titulo: `Cadastro para aprovar · ${p.codigo}`, texto: `${usuario} enviou o projeto “${p.nome}” para aprovação (G1).`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' });
-          if (config.emailAoSolicitarAprovacao && fonte.enviarEmail && pmosDe()) {
+          notificar(fonte, pmosDe(dados), { titulo: `Cadastro para aprovar · ${p.codigo}`, texto: `${usuario} enviou o projeto “${p.nome}” para aprovação (G1).`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' });
+          if (config.emailAoSolicitarAprovacao && fonte.enviarEmail && pmosDe(dados)) {
             const { assunto, html } = emailSolicitacaoProjeto({ ...novoProj, projeto: { ...p, situacaoCadastro: 'Em aprovação' } }, usuario);
-            fonte.enviarEmail(assunto, html, destinatarios(pmosDe())).catch(() => undefined);
+            fonte.enviarEmail(assunto, html, destinatarios(pmosDe(dados))).catch(() => undefined);
           }
           return;
         }
@@ -804,10 +840,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         for (const g of gatesFaltantes(ativo)) ativo.fases.push(await fonte.criarGate(p, gateInicialImportado(g, fase)));
         await fonte.salvarProjeto(p, { situacaoCadastro: 'Ativo', fase });
         aplicar({ ...dados, projetos: dados.projetos.map(x => x.codigo !== cod ? x : ativo) });
-        notificar(fonte, [pmosDe(p), patrocinadoresDe(ativo), ...emailsEquipePermitida(ativo, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${p.codigo}`, texto: `${usuario} criou o projeto “${p.nome}”. O projeto está ativo, na fase de ${fase}.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'projeto' });
+        notificar(fonte, [pmosDe(dados, p), patrocinadoresDe(dados, ativo), ...emailsEquipeCadastro(dados, ativo)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${p.codigo}`, texto: `${usuario} criou o projeto “${p.nome}”. O projeto está ativo, na fase de ${fase}.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'projeto' });
         if (config.emailAoCriarProjeto && fonte.enviarEmail) {
           const { assunto, html } = emailProjetoCriadoPeloPmo({ ...novoProj, projeto: ativo }, usuario);
-          fonte.enviarEmail(assunto, html, destinatarios(pmosDe(p), patrocinadoresDe(ativo)) || undefined).catch(() => undefined);
+          const para = destinatarios(pmosDe(dados, p), patrocinadoresDe(dados, ativo));
+          if (para) fonte.enviarEmail(assunto, html, para).catch(() => undefined);
         }
       },
       async removerGatesRepetidos(cod) {
@@ -827,7 +864,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         const registro = { ...campos, dataUltimaAtualizacao: fonte.hoje(), atualizadoPor: usuario };
         await gravarAtividade(cod, a, registro);
         if (avisosData.length) avisarDepois(avisosData);
-        avisarStatusSubatividade(fonte, dados.projetos.find(x => x.codigo === cod), a, campos, usuario, toast);
+        avisarStatusSubatividade(fonte, dados, dados.projetos.find(x => x.codigo === cod), a, campos, usuario, toast);
         aplicarCom(d => comItem<Atividade>(d, 'atividades', cod, codigo, registro));
         if (a.pai && campos.status && campos.status !== a.status) {
           const doPai = await recalcularPrincipal(fonte, lista.map(x => (x.codigo === codigo ? { ...x, ...registro } : x)), cod, a.pai);
@@ -836,9 +873,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         // reprogramação: nova data prevista depois da baseline (e diferente da que já estava)
         const nova = campos.termino;
         if (!nova || !a.baselineTermino || nova <= a.baselineTermino || nova === a.termino) return '';
-        notificar(fonte, pmosDe(projeto(cod)), { titulo: `Reprogramação · ${cod} · ${a.codigo}`, texto: `${usuario} mudou a data prevista de “${a.nome}” para ${nova.split('-').reverse().join('/')} (baseline ${a.baselineTermino.split('-').reverse().join('/')}).`, link: `/atualizar?item=${encodeURIComponent(`${cod}|${a.codigo}`)}`, tipo: 'reprogramacao' });
+        notificar(fonte, pmosDe(dados, projeto(cod)), { titulo: `Reprogramação · ${cod} · ${a.codigo}`, texto: `${usuario} mudou a data prevista de “${a.nome}” para ${nova.split('-').reverse().join('/')} (baseline ${a.baselineTermino.split('-').reverse().join('/')}).`, link: `/atualizar?item=${encodeURIComponent(`${cod}|${a.codigo}`)}`, tipo: 'reprogramacao' });
         if (!config.emailAoReprogramar || !fonte.enviarEmail) return '';
-        const p = projeto(cod), para = destinatarios(pmosDe(p));
+        const p = projeto(cod), para = destinatarios(pmosDe(dados, p));
         if (!para) return '';
         const { assunto, html } = emailReprogramacao(p, a, nova, { causa: campos.causaAtraso || '', observacao: campos.observacao || '', impedimento: !!campos.impedimento, autor: usuario });
         try { return await fonte.enviarEmail(assunto, html, para); } catch { return ''; }
@@ -878,8 +915,8 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       },
       historico(cod) { return fonte.historico(cod); },
       statusHistorico,
-      pessoasApp,
-      notificacoes,
+      pessoasApp: ehTecnicoNovaArea(papel) ? [] : pessoasApp,
+      notificacoes: area ? notificacoes.filter(n => avisoDaArea(area, n)) : notificacoes.filter(n => !AREAS_TECNICAS.some(a => avisoDaArea(a, n))),
       async marcarNotificacoesLidas(ids) {
         if (!ids.length) return;
         setNotificacoes(l => l.map(n => (ids.includes(n.id) ? { ...n, lida: true } : n)));
@@ -1036,40 +1073,41 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         return r;
       },
       async avisarPmoProjeto(novoProjeto) {
-        notificar(fonte, pmosDe(), { titulo: `Cadastro para aprovar · ${novoProjeto.projeto.codigo}`, texto: `${usuario} cadastrou “${novoProjeto.projeto.nome}” e pediu a aprovação (G1).`, link: `/projeto/${encodeURIComponent(novoProjeto.projeto.codigo)}`, tipo: 'aprovacao' });
+        notificar(fonte, pmosDe(dados), { titulo: `Cadastro para aprovar · ${novoProjeto.projeto.codigo}`, texto: `${usuario} cadastrou “${novoProjeto.projeto.nome}” e pediu a aprovação (G1).`, link: `/projeto/${encodeURIComponent(novoProjeto.projeto.codigo)}`, tipo: 'aprovacao' });
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
-        if (!pmosDe()) throw new Error('não há PMO com e-mail na lista Portal Tecnicos (nem emailPmo no config.js)');
+        if (!pmosDe(dados)) throw new Error('não há PMO ativo com e-mail na lista Portal PMO');
         const { assunto, html } = emailSolicitacaoProjeto(novoProjeto, usuario);
-        return fonte.enviarEmail(assunto, html, destinatarios(pmosDe()));   // cadastro: quem aprova é o PMO
+        return fonte.enviarEmail(assunto, html, destinatarios(pmosDe(dados)));   // cadastro: quem aprova é o PMO
       },
       async avisarPmoGate(cod, gate) {
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
         { const p0 = projeto(cod), g0 = p0.fases.find(x => x.gate === gate);
-          notificar(fonte, patrocinadoresDe(p0), { titulo: `${gate} aguardando sua aprovação · ${p0.codigo}`, texto: `${usuario} pediu a aprovação do ${gate}${g0 ? ` (fim de ${g0.fase})` : ''} do projeto “${p0.nome}”.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' }); }
+          notificar(fonte, patrocinadoresDe(dados, p0), { titulo: `${gate} aguardando sua aprovação · ${p0.codigo}`, texto: `${usuario} pediu a aprovação do ${gate}${g0 ? ` (fim de ${g0.fase})` : ''} do projeto “${p0.nome}”.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' }); }
         const p = projeto(cod), g = p.fases.find(x => x.gate === gate)!;
-        if (!patrocinadoresDe(p)) throw new Error('não há patrocinador ativo com e-mail na lista Portal Tecnicos para o tipo deste projeto');
+        if (!patrocinadoresDe(dados, p)) throw new Error('não há patrocinador ativo com e-mail na lista Portal Patrocinadores para o tipo deste projeto');
         const fases = g.fase === 'Encerramento' ? ['Monitoramento', 'Encerramento'] as const : [g.fase];
         const prog = fases.map(f => progressoFase(dados, cod, f)).reduce((s, x) => ({ feitas: s.feitas + x.feitas, total: s.total + x.total }), { feitas: 0, total: 0 });
         const { assunto, html } = emailSolicitacaoGate(p, g, prog, usuario);
-        return fonte.enviarEmail(assunto, html, destinatarios(patrocinadoresDe(p)));   // G2–G4: quem aprova é o patrocinador
+        return fonte.enviarEmail(assunto, html, destinatarios(patrocinadoresDe(dados, p)));   // G2–G4: quem aprova é o patrocinador
       },
       async avisarAprovacao(cod, gate, parecer) {
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
         const p = projeto(cod), g = p.fases.find(x => x.gate === gate)!;
-        const para = destinatarios(pmosDe(p), patrocinadoresDe(p), emailsEquipePermitida(p, pessoasAtuais).join(', '));
-        if (!para) throw new Error('ninguém do projeto tem e-mail e não há PMO nem patrocinador na lista Portal Tecnicos');
+        const para = destinatarios(pmosDe(dados, p), patrocinadoresDe(dados, p), emailsEquipeCadastro(dados, p).join(', '));
+        if (!para) throw new Error('ninguém do projeto tem e-mail e não há PMO nem patrocinador nos cadastros administrativos');
         const proxima = gate === 'G4' ? 'Encerrado' : (PROXIMA_FASE[g.fase] || p.fase);
-        notificar(fonte, [pmosDe(p), patrocinadoresDe(p), ...emailsEquipePermitida(p, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `${gate} aprovado · ${p.codigo}`, texto: gate === 'G4' ? `${usuario} aprovou o encerramento do projeto “${p.nome}”.` : `${usuario} aprovou o ${gate}. O projeto segue para ${proxima}.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' });
+        notificar(fonte, [pmosDe(dados, p), patrocinadoresDe(dados, p), ...emailsEquipeCadastro(dados, p)].filter(Boolean).join(', '), { titulo: `${gate} aprovado · ${p.codigo}`, texto: gate === 'G4' ? `${usuario} aprovou o encerramento do projeto “${p.nome}”.` : `${usuario} aprovou o ${gate}. O projeto segue para ${proxima}.`, link: `/projeto/${encodeURIComponent(cod)}`, tipo: 'aprovacao' });
         const { assunto, html } = emailGateAprovado(p, g, { por: usuario, em: fonte.hoje(), parecer, proximaFase: proxima });
         return fonte.enviarEmail(assunto, html, para);
       },
       async enviarEmailCriacao(novoProjeto) {
         if (!fonte.enviarEmail) throw new Error('no modo piloto o e-mail não é enviado');
-        notificar(fonte, [patrocinadoresDe(novoProjeto.projeto), ...emailsEquipePermitida(novoProjeto.projeto, pessoasAtuais)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${novoProjeto.projeto.codigo}`, texto: `${usuario} criou o projeto “${novoProjeto.projeto.nome}” (${novoProjeto.projeto.cliente}).`, link: `/projeto/${encodeURIComponent(novoProjeto.projeto.codigo)}`, tipo: 'projeto' });
+        notificar(fonte, [pmosDe(dados, novoProjeto.projeto), patrocinadoresDe(dados, novoProjeto.projeto), ...emailsEquipeCadastro(dados, novoProjeto.projeto)].filter(Boolean).join(', '), { titulo: `Novo projeto · ${novoProjeto.projeto.codigo}`, texto: `${usuario} criou o projeto “${novoProjeto.projeto.nome}” (${novoProjeto.projeto.cliente}).`, link: `/projeto/${encodeURIComponent(novoProjeto.projeto.codigo)}`, tipo: 'projeto' });
         // Projeto ativo: avisa gerente (ou PMO) e patrocinadores.
-        const para = destinatarios(pmosDe(novoProjeto.projeto), patrocinadoresDe(novoProjeto.projeto));
+        const para = destinatarios(pmosDe(dados, novoProjeto.projeto), patrocinadoresDe(dados, novoProjeto.projeto));
         const { assunto, html } = emailProjetoCriadoPeloPmo(novoProjeto, usuario);
-        return fonte.enviarEmail(assunto, html, para || undefined);
+        if (!para) throw new Error('nenhum destinatário ativo nos cadastros Portal PMO e Portal Patrocinadores');
+        return fonte.enviarEmail(assunto, html, para);
       },
       async restaurarPiloto() {
         fonte.restaurar?.();
@@ -1083,11 +1121,13 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       'salvarRisco', 'criarRisco', 'excluirRisco', 'salvarPendencia', 'criarPendencia', 'excluirPendencia',
       'agendarReuniao', 'atualizarReuniao', 'cancelarReuniao', 'solicitarGate', 'decidirGate']);
     const SEM_INDICADOR = new Set(['agenda', 'eventoDaAtividade', 'marcarNotificacoesLidas', 'atualizar', 'bloquear', 'historico', 'lerReuniao', 'reenviarHistorico', 'carregarPessoasApp']);
-    const quem = `${usuario} (${papel})`;
+    const quem = `${usuario} (${nomePapel(papel)})`;
     for (const k of Object.keys(v) as (keyof PortalValor)[]) {
       const fn = v[k];
       if (typeof fn !== 'function' || SEM_INDICADOR.has(k)) continue;
       (v as unknown as Record<string, unknown>)[k] = (...args: unknown[]) => {
+        if (ehTecnicoNovaArea(papel) && k !== 'restaurarPiloto')
+          return Promise.reject(new Error('Esta ação pertence à área de implementação VMware/Omnissa.'));
         // projeto encerrado: somente leitura (atividades, riscos, pendências, reuniões e gates)
         if (ACOES_BLOQUEADAS_ENCERRADO.has(k) && typeof args[0] === 'string' && dados.projetos.find(p => p.codigo === args[0])?.situacaoCadastro === 'Encerrado')
           return Promise.reject(new Error('Projeto encerrado: somente leitura. Não é possível alterar atividades, riscos, pendências, reuniões ou gates.'));
@@ -1118,7 +1158,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       };
     }
     return v;
-  }, [dados, fonte, usuario, papel, hojeAtual, sincronizando, emAndamento, atualizadoEm, atualizar, aplicar, aplicarCom, bloquear, statusHistorico, pessoasApp, notificacoes]);
+  }, [dados, fonte, usuario, papel, hojeAtual, sincronizando, emAndamento, atualizadoEm, atualizar, aplicar, aplicarCom, bloquear, statusHistorico, pessoasApp, notificacoes, cacheAreas, area]);
 
   if (erro) {
     return (
@@ -1134,7 +1174,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
         <div className="vazioIcone" aria-hidden="true">?</div>
         <h1 className="h2" style={{ fontSize: 22, fontWeight: 700 }}>Você ainda não tem um perfil na Central Systech</h1>
         <p className="sub" style={{ fontSize: 14, lineHeight: 1.6 }}>
-          Entrou como <b>{usuario || fonte.email()}</b>, mas nenhuma função do portal (PMO, Patrocinador Geral, Patrocinador VMware, Técnico ou Cliente) está atribuída a esta conta
+          Entrou como <b>{usuario || fonte.email()}</b>, mas nenhuma função do portal (PMO, Patrocinador Geral, Patrocinador VMware, Técnico VMware, Técnico VMware/Servidor, Técnico Storage, Técnico Client ou Cliente) está atribuída a esta conta
           no aplicativo <b>Portal PMO</b> do Entra ID. Peça ao PMO ou à TI para atribuir o seu perfil e entre de novo.
         </p>
         <button type="button" className="btn pri" onClick={() => fonte.sair()}>Sair e entrar com outra conta</button>

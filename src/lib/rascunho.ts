@@ -1,7 +1,7 @@
 import type { Atividade, Dados, Projeto } from '../types/models';
 import { formVazio, validar } from '../components/novo/formulario';
 import { conferirEquipe } from './conferencia';
-import { pessoasDaLista } from './pessoas';
+import { pessoasDoCadastro } from './pessoas';
 
 /** Mesma validação do cadastro inicial, aplicada ao projeto e cronograma já gravados. */
 export function pendenciasCadastroPersistido(d: Dados, p: Projeto, atividades: Atividade[], hoje: string, existente: boolean): string[] {
@@ -21,7 +21,7 @@ export function pendenciasCadastroPersistido(d: Dados, p: Projeto, atividades: A
   }
   // Uma linha da equipe salva incompleta precisa ser identificada ou removida antes da ativação.
   if (p.equipe.some(m => !m.nome.trim())) erros.push('informe o nome das pessoas da equipe ou remova as linhas incompletas');
-  return [...erros, ...conferirEquipe(form, pessoasDaLista(d.tecnicos || []), null).erros];
+  return [...erros, ...conferirEquipe(form, pessoasDoCadastro(d), null).erros];
 }
 
 /** O que ainda falta para um rascunho poder ser enviado para aprovação (ou ativado). */

@@ -114,3 +114,19 @@ test('patrocinador VMware enxerga somente projetos do tipo VMware/Omnissa e não
   cenario = { ...cenario, papel: 'Patrocinador Geral' };
   assert.deepEqual(consultar().todos.map(p => p.codigo), ['VCF-01', 'EUC-02', 'HW-03', 'BKP-04']);
 });
+
+
+test('técnico combinado conserva escopo por equipe e áreas Storage/Client não acessam implementações', () => {
+  const meu = projetoTeste({ codigo: 'VM-MEU', tipo: 'VMware', equipe: equipe('tec@exemplo.com') });
+  const outro = projetoTeste({ codigo: 'VM-OUTRO', tipo: 'Omnissa', equipe: equipe('outro@exemplo.com') });
+  const encerrado = projetoTeste({ codigo: 'VM-FIM', tipo: 'VMware', situacaoCadastro: 'Encerrado' });
+  cenario = { papel: 'Técnico VMware/Servidor', email: 'tec@exemplo.com', modo: 'sharepoint', projetos: [meu, outro, encerrado] };
+  assert.deepEqual(consultar().todos.map(p => p.codigo), ['VM-MEU', 'VM-FIM']);
+  for (const papel of ['Técnico Storage', 'Técnico Client'] as const) {
+    cenario = { ...cenario, papel };
+    const v = consultar();
+    assert.deepEqual(v.todos, []);
+    assert.equal(v.podeVer(meu), false);
+    assert.equal(v.podeVer(encerrado), false);
+  }
+});

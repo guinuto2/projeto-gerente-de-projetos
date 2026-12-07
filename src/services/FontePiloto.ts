@@ -1,3 +1,5 @@
+import { chaveWikiPiloto } from '../lib/wiki';
+import type { AreaTecnica } from '../lib/areasTecnicas';
 import type { Atividade, Dados, Gate, PastaDocumentos, Pendencia, RegistroHistorico, Risco } from '../types/models';
 import type { FonteDados } from './FonteDados';
 import pilotoTrf1 from '../data/piloto-trf1.json';
@@ -105,18 +107,24 @@ export class FontePiloto implements FonteDados {
     return ev;
   }
 
-  async wikiDocs() {
-    try { return JSON.parse(localStorage.getItem('portal-pmo-wiki-docs') || '[]'); } catch { return []; }
+  async wikiDocs(area?: AreaTecnica) {
+    try { return JSON.parse(localStorage.getItem(chaveWikiPiloto(area)) || '[]'); } catch { return []; }
   }
-  async salvarWikiDoc(d: import('../lib/wiki').ModeloSalvo) {
-    const l = (await this.wikiDocs()).filter((x: { id: string }) => x.id !== d.id);
-    localStorage.setItem('portal-pmo-wiki-docs', JSON.stringify([...l, { ...d, atualizado: new Date().toISOString(), atualizadoPor: 'Modo piloto' }]));
+  async salvarWikiDoc(d: import('../lib/wiki').ModeloSalvo, area?: AreaTecnica) {
+    const l = (await this.wikiDocs(area)).filter((x: { id: string }) => x.id !== d.id);
+    localStorage.setItem(chaveWikiPiloto(area), JSON.stringify([...l, { ...d, atualizado: new Date().toISOString(), atualizadoPor: 'Modo piloto' }]));
   }
   async registrar(r: RegistroHistorico) {
     try {
       const lista = JSON.parse(localStorage.getItem('portal-pmo-historico-v1') || '[]') as RegistroHistorico[];
       lista.push(r); localStorage.setItem('portal-pmo-historico-v1', JSON.stringify(lista.slice(-2000)));
     } catch { /* sem armazenamento */ }
+  }
+  /** BU Storage no piloto: projetos fictícios, só para demonstrar o painel */
+  async projetosStorage(hoje?: string, area: AreaTecnica = 'Storage') {
+    if (area !== 'Storage') return [];
+    const { projetosStorageDemonstracao } = await import('../lib/storageDemonstracao');
+    return projetosStorageDemonstracao(hoje || this.hoje());
   }
   async historico(cod: string) {
     try {

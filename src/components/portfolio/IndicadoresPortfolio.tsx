@@ -1,3 +1,4 @@
+import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { usePortal } from '../../state/PortalContext';
 import { useProjetosVisiveis } from '../../state/useProjetosVisiveis';
 import { pendenciasAbertas, riscosAltos } from '../../lib/calculos';
@@ -19,7 +20,7 @@ export function IndicadoresPortfolio() {
   const pend = P.reduce((s, p) => s + pendenciasAbertas(dados, p.codigo).length, 0);
   const vencidas = P.reduce((s, p) => s + pendenciasAbertas(dados, p.codigo).filter(x => diasVencida(x, hoje) > 0).length, 0);
   const conta = (f: string) => ativos.filter(p => p.farol === f).length;
-  if (papel === 'Técnico' || papel === 'Cliente') return (
+  if (ehTecnicoImplementacao(papel) || papel === 'Cliente') return (
     <div className="kpis kpisTecnico"><Kpi rotulo="Projetos ativos" valor={ativos.length} nota={papel === 'Cliente' ? 'projetos do seu órgão' : 'projetos em que você está na equipe'} /></div>
   );
   return (

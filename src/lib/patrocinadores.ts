@@ -18,7 +18,7 @@ export function patrocinadorPodeVer(papel: PapelPatrocinador, p: Pick<Projeto, '
   return papel === 'Patrocinador Geral' || projetoVmwareOuOmnissa(p);
 }
 
-/** Papéis explicitamente cadastrados na coluna Funcao de Portal Tecnicos. "Patrocinador" genérico não atribui acesso amplo. */
+/** Papéis explicitamente cadastrados na coluna Funcao de Portal Patrocinadores. "Patrocinador" genérico não atribui acesso amplo. */
 export function papeisPatrocinioDaFuncao(funcao: string): PapelPatrocinador[] {
   const partes = normalizar(funcao).split(/[,;|/]+/).map(f => f.trim());
   return (['Patrocinador Geral', 'Patrocinador VMware'] as const).filter(papel =>
