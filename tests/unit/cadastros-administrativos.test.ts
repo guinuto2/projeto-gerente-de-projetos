@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gerentesDoCadastro, pessoasDoCadastro, tecnicosDoCadastro } from '../../src/lib/pessoas';
+import { gerentesDeProjeto, gerentesDoCadastro, pessoasDoCadastro, tecnicosDoCadastro } from '../../src/lib/pessoas';
 import { emailsPmo, emailsPatrocinio, emailsEquipeCadastro } from '../../src/lib/destinatariosAdministrativos';
 import { formVazio, montarEquipe, validar } from '../../src/components/novo/formulario';
 import { dadosTeste, projetoTeste } from '../helpers/fixtures';
@@ -23,7 +23,7 @@ test('selects e conferência usam PMO separado; cadastro técnico não concede p
   assert.ok(!pessoasDoCadastro(d).some(t => t.email === 'antigo@exemplo.com' && t.papeis.includes('PMO')));
   assert.deepEqual(pessoasDoCadastro(d).find(t => t.email === 'novo@exemplo.com')?.papeis, ['PMO']);
   assert.deepEqual(gerentesDoCadastro({...d, pmos: []}), []);
-  assert.match(validar({...formVazio(), gerente:'Inativo'}, {...dadosTeste(), ...d}, '').join('; '), /Portal PMO/);
+  assert.match(validar({...formVazio(), gerente:'Inativo'}, {...dadosTeste(), ...d}, '').join('; '), /Portal Gerentes/);
 });
 test('gerente recebe pelo endereço atual e PMOs ativos recebem avisos gerais; equipe não reintroduz endereço legado', () => {
   assert.deepEqual(emailsPmo(d,p), ['novo@exemplo.com']);
@@ -46,4 +46,18 @@ test('as cinco novas funções técnicas continuam elegíveis nos cadastros sem 
   assert.deepEqual(tecnicosDoCadastro(dados), tecnicos);
   const papeis = [['Técnico'], ['Técnico Servidores'], ['Técnico Client'], ['Técnico Storage'], ['Técnico VMware/Servidor']];
   for (const [i,t] of tecnicos.entries()) assert.deepEqual(pessoasDoCadastro(dados).find(p => p.email === t.email)?.papeis, papeis[i]);
+});
+
+
+test('Portal Gerentes é a fonte de GP sem alterar PMO nem conceder perfil', () => {
+  const gerentes = [pessoa('Gerente Exemplo', 'gp@exemplo.com', 'Gerente'), pessoa('Inativo', 'off@exemplo.com', '', false), pessoa('Sem email', '', '')];
+  const dados = {...dadosTeste(), ...d, gerentes};
+  assert.deepEqual(gerentesDeProjeto(dados).map(t => t.email), ['gp@exemplo.com']);
+  assert.deepEqual(gerentesDeProjeto({...dados, gerentes: []}), []);
+  assert.deepEqual(emailsPmo(dados), ['novo@exemplo.com','outro@exemplo.com']);
+  assert.deepEqual(emailsPmo(dados,p), ['gp@exemplo.com']);
+  assert.ok(!pessoasDoCadastro(dados).some(t => t.email === 'gp@exemplo.com'));
+  assert.equal(montarEquipe({...formVazio(), gerente: p.gerente, equipe: p.equipe}, dados.tecnicos,false,dados.pmos,gerentes)[0].email,'gp@exemplo.com');
+  assert.match(validar({...formVazio(), gerente:'Outro PMO'}, dados, '').join('; '), /Portal Gerentes/);
+  assert.ok(!validar({...formVazio(), gerente:p.gerente}, dados, '').some(e => e.includes('Portal Gerentes')));
 });

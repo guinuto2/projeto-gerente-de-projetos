@@ -21,7 +21,7 @@ export function pendenciasCadastroPersistido(d: Dados, p: Projeto, atividades: A
   }
   // Uma linha da equipe salva incompleta precisa ser identificada ou removida antes da ativação.
   if (p.equipe.some(m => !m.nome.trim())) erros.push('informe o nome das pessoas da equipe ou remova as linhas incompletas');
-  return [...erros, ...conferirEquipe(form, pessoasDoCadastro(d), null).erros];
+  return [...erros, ...conferirEquipe(form, pessoasDoCadastro(d), null, d.gerentes).erros];
 }
 
 /** O que ainda falta para um rascunho poder ser enviado para aprovação (ou ativado). */

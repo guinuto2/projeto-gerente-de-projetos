@@ -2,7 +2,7 @@ import type { FormProjeto } from './formulario';
 import { PARCEIROS } from '../../lib/parceiro';
 import { CODIGO_PADRAO, clienteParecido, normalizarCodigo } from '../../lib/validacoes';
 import { MODELOS_FATURAMENTO, REGRA_FATURAMENTO } from '../../lib/constantes';
-import { gerentesDoCadastro, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
+import { gerentesDeProjeto, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
 import { usePortal } from '../../state/PortalContext';
 
 const TIPOS_IMPLEMENTACAO = ['VMware', 'Omnissa'];
@@ -15,8 +15,8 @@ interface Props { form: FormProjeto; mudar: (c: Campo, v: string) => void; edica
 export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquiteto, dataMinima, aoEscolherPessoa }: Props) {
   const { dados } = usePortal();
   const tecnicos = tecnicosParaImplementacao(dados.tecnicos || []);
-  // Gerentes são escolhidos no cadastro Portal PMO, não na lista de técnicos.
-  const gerentesDisponiveis = gerentesDoCadastro(dados);
+  // Gerentes são escolhidos no cadastro Portal Gerentes, não na lista de técnicos.
+  const gerentesDisponiveis = gerentesDeProjeto(dados);
   // clientes já usados: sugestões e aviso de nome parecido (ex.: "TRF 1" e "TRF1")
   const clientes = Array.from(new Set(dados.projetos.map(p => p.cliente).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const parecido = form.cliente.trim() ? clienteParecido(form.cliente, clientes) : null;
@@ -80,9 +80,9 @@ export function PassoDadosGerais({ form, mudar, edicao = false, aoEscolherArquit
             {gerentesDisponiveis.map(p => <option key={p.email || p.nome} value={p.nome} disabled={p.nome === form.arquiteto}>{p.nome}</option>)}
             {/* Em projetos antigos, exibe o gerente já salvo, mas não permite escolhê-lo novamente. */}
             {edicao && form.gerente && !gerentesDisponiveis.some(p => p.nome === form.gerente) &&
-              <option value={form.gerente} disabled>{form.gerente} (fora do Portal PMO)</option>}
+              <option value={form.gerente} disabled>{form.gerente} (fora do Portal Gerentes)</option>}
           </select>
-          {!gerentesDisponiveis.length && <span className="dica">Nenhum PMO ativo com e-mail encontrado. Confira a lista Portal PMO.</span>}
+          {!gerentesDisponiveis.length && <span className="dica">Nenhum gerente disponível na lista Portal Gerentes. Confira se o nome e o e-mail estão preenchidos e se Ativo está marcado como Sim.</span>}
         </label>
         <label className="campo">Arquiteto
           <select className="ctl" value={form.arquiteto} onChange={e => {

@@ -1,6 +1,6 @@
 import type { MembroEquipe } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
-import { gerentesDoCadastro, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
+import { gerentesDeProjeto, tecnicoPorNome, tecnicosParaImplementacao } from '../../lib/pessoas';
 import { FUNCOES_EQUIPE } from '../../lib/constantes';
 import { papeisPatrocinioDaFuncao } from '../../lib/patrocinadores';
 
@@ -18,9 +18,9 @@ export function EditorEquipe({ equipe, gerente, arquiteto, aoMudar }: Props) {
   const { dados } = usePortal();
   const mesmoNome = (a: string, b: string) => !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
   const tecnicos = tecnicosParaImplementacao(dados.tecnicos || []);
-  // gerente: pessoas ativas no Portal PMO
+  // gerente: pessoas ativas no Portal Gerentes
   const opcoes = (funcao: string): { nome: string; email: string }[] =>
-    funcao === 'Gerente de projeto' ? gerentesDoCadastro(dados) : [];
+    funcao === 'Gerente de projeto' ? gerentesDeProjeto(dados) : [];
   const mudar = (i: number, campos: Partial<MembroEquipe>) => aoMudar(equipe.map((m, k) => (k === i ? { ...m, ...campos } : m)));
   const escolherTecnico = (i: number, nome: string) => {
     const t = tecnicoPorNome(tecnicos, nome);

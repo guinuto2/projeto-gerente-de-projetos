@@ -139,3 +139,33 @@ test('Wikis no piloto compartilham VMware e Servidores e isolam Storage e Client
   assert.equal((await fonte.wikiDocs('Client'))[0].titulo, 'Client');
   assert.equal((await fonte.wikiDocs('Storage'))[0].excluido, true);
 });
+
+test('links da Wiki persistem por área, são editáveis e compartilhados somente entre VMware e Servidores', async () => {
+  const { salvarComoRegistroLinkWiki, linksWiki } = require('../../src/lib/wiki') as typeof import('../../src/lib/wiki');
+  const fonte = new FontePiloto();
+  const link = { id: 'wiki-link:teste', fabricante: 'dell', titulo: 'Suporte', descricao: 'Referência', url: 'https://example.com/' };
+  await fonte.salvarWikiDoc(salvarComoRegistroLinkWiki(link), 'Servidores');
+  assert.equal(linksWiki(await new FontePiloto().wikiDocs())[0].titulo, 'Suporte');
+  assert.deepEqual(linksWiki(await fonte.wikiDocs('Storage')), []);
+  assert.deepEqual(linksWiki(await fonte.wikiDocs('Client')), []);
+  await fonte.salvarWikiDoc(salvarComoRegistroLinkWiki({ ...link, fabricante: 'fabricante-1', titulo: 'Storage' }), 'Storage');
+  await fonte.salvarWikiDoc(salvarComoRegistroLinkWiki({ ...link, titulo: 'Suporte atualizado' }));
+  assert.equal(linksWiki(await fonte.wikiDocs('Servidores'))[0].titulo, 'Suporte atualizado');
+  await fonte.salvarWikiDoc(salvarComoRegistroLinkWiki(link, true), 'Servidores');
+  assert.deepEqual(linksWiki(await fonte.wikiDocs()), []);
+  assert.equal(linksWiki(await fonte.wikiDocs('Storage'))[0].titulo, 'Storage');
+});
+
+test('cores da Wiki persistem entre instâncias, compartilham VMware/Servidores e isolam Storage/Client', async () => {
+  const { salvarComoRegistroCorWiki, juntarCoresWiki, FABRICANTES, fabricantesWikiArea } = require('../../src/lib/wiki') as typeof import('../../src/lib/wiki');
+  const fonte = new FontePiloto();
+  await fonte.salvarWikiDoc(salvarComoRegistroCorWiki('dell', '#123456'), 'Servidores');
+  assert.equal(juntarCoresWiki(FABRICANTES, await new FontePiloto().wikiDocs()).find(f => f.id === 'dell')?.cor, '#123456');
+  const base = fabricantesWikiArea('Storage', [{ id: '1', nome: 'Dell' }]);
+  await fonte.salvarWikiDoc(salvarComoRegistroCorWiki('fabricante-1', '#ABCDEF'), 'Storage');
+  assert.equal(juntarCoresWiki(base, await fonte.wikiDocs('Storage'))[0].cor, '#ABCDEF');
+  assert.equal(juntarCoresWiki(base, await fonte.wikiDocs('Client'))[0].cor, base[0].cor);
+  await fonte.salvarWikiDoc(salvarComoRegistroCorWiki('dell', null));
+  assert.deepEqual(juntarCoresWiki(FABRICANTES, await fonte.wikiDocs('Servidores')), FABRICANTES);
+  assert.equal(juntarCoresWiki(base, await fonte.wikiDocs('Storage'))[0].cor, '#ABCDEF');
+});

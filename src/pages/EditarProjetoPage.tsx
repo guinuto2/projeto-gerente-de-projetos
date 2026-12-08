@@ -13,7 +13,7 @@ import { ConferenciaEquipe, useConferencia } from '../components/novo/Conferenci
 import { faltasFaturamento } from '../lib/validacoes';
 import { PassoEscopo } from '../components/novo/PassoEscopo';
 import { montarEquipe, type FormProjeto, atualizarResponsavelEquipe } from '../components/novo/formulario';
-import { gerentesDoCadastro, tecnicoPorNome } from '../lib/pessoas';
+import { gerentesDeProjeto, tecnicoPorNome } from '../lib/pessoas';
 import { EditorEquipe } from '../components/novo/EditorEquipe';
 
 const paraForm = (p: Projeto): FormProjeto => ({
@@ -56,8 +56,8 @@ export function EditarProjetoPage() {
       if (faltas.length) { setErro('Preencha: ' + faltas.join(', ') + '.'); return; }
       // Permite salvar outros dados em projetos antigos sem obrigar a trocar o gerente já existente.
       // Qualquer novo gerente, porém, precisa estar ativo e cadastrado com essa função.
-      if (form.gerente !== p.gerente && !tecnicoPorNome(gerentesDoCadastro(dados), form.gerente)) {
-        setErro('Selecione um gerente ativo no Portal PMO.'); return;
+      if (form.gerente !== p.gerente && !tecnicoPorNome(gerentesDeProjeto(dados), form.gerente)) {
+        setErro('Selecione um gerente ativo no Portal Gerentes.'); return;
       }
       if (conf.erros.length) { setErro('Corrija antes de gravar: ' + conf.erros.join('; ') + '.'); return; }
       const regras = faltasFaturamento(form);
@@ -73,7 +73,7 @@ export function EditarProjetoPage() {
         inicio: form.inicio, terminoPrevisto: form.termino, ...(rascunho ? { terminoBaseline: form.termino } : {}), objetivo: form.objetivo.trim(), farol,
         escopoIncluido: linhas(form.escopoIncluido), escopoExcluido: linhas(form.escopoExcluido),
         premissas: linhas(form.premissas), dependencias: linhas(form.dependencias), restricoes: linhas(form.restricoes),
-        equipe: montarEquipe(form, dados.tecnicos, rascunho, dados.pmos)
+        equipe: montarEquipe(form, dados.tecnicos, rascunho, dados.pmos, dados.gerentes)
       });
       toast(rascunho ? 'Rascunho salvo.' : 'Projeto atualizado.');
       navegar(voltar);

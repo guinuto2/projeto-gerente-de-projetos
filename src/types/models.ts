@@ -24,7 +24,7 @@ export interface Gate {
 export interface MembroEquipe { nome: string; funcao: string; empresa: string; email: string; telefone?: string }
 
 /** Técnico da Systech (lista Portal Tecnicos). */
-export interface Tecnico { _id?: string; nome: string; email: string; funcao: string; ativo: boolean }
+export interface Tecnico { _id?: string; nome: string; email: string; funcao: string; ativo: boolean; funcaoCadastro?: string }
 
 export interface Numeros {
   localidades: number; hosts: number; clusters: number; hostsMover: number;
@@ -197,6 +197,8 @@ export interface Dados {
   tecnicos: Tecnico[];
   /** Cadastros administrativos separados; ausentes apenas em dados piloto/legados. */
   pmos?: Tecnico[];
+  /** Gerentes de projetos: cadastro Portal Gerentes, independente do PMO. */
+  gerentes?: Tecnico[];
   patrocinadores?: Tecnico[];
 }
 

@@ -1,3 +1,5 @@
+import { CacheWiki, wikiDoPapel, wikisDosPapeis, type EstadoWiki } from './cacheWiki';
+import type { ModeloSalvo } from '../lib/wiki';
 import { AREAS_TECNICAS, areaDoPapel, avisoDaArea, type AreaTecnica } from '../lib/areasTecnicas';
 import { lerCargaArea, mesclarCargaArea, type CacheArea, type CargaArea } from './cargaAreas';
 import type { ProjetoStorage } from '../lib/painelStorage';
@@ -36,7 +38,7 @@ import { Carregando } from '../components/ui/Carregando';
 import { Mensagem } from '../components/ui/Mensagem';
 
 function dadosAreaVazios(): Dados {
-  return { referencia: '', projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos: [], pmos: [], patrocinadores: [] };
+  return { referencia: '', projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos: [], pmos: [], patrocinadores: [], gerentes: [] };
 }
 
 interface PortalValor {
@@ -54,6 +56,9 @@ interface PortalValor {
   erroCadastrosStorage: string;
   projetosStorage: ProjetoStorage[] | null;
   erroProjetosStorage: string;
+  /** Documentos, links e cores da Wiki do perfil, pré-carregados no login. */
+  wikiDocs: ModeloSalvo[] | null | undefined;
+  salvarDocWiki(doc: ModeloSalvo): Promise<void>;
   atualizar(manual?: boolean): Promise<void>;
   salvarAtividade(cod: string, codigo: string, campos: Partial<Atividade>): Promise<void>;
   salvarRisco(cod: string, codigo: string, campos: Partial<Risco>): Promise<void>;
@@ -364,7 +369,7 @@ function garantirGates(fonte: FonteDados, d: Dados): Promise<Dados> {
   return tarefa;
 }
 
-const assinar = (d: Dados) => JSON.stringify([d.projetos, d.atividades, d.riscos, d.pendencias, d.decisoes, d.tecnicos, d.pmos, d.patrocinadores]);
+const assinar = (d: Dados) => JSON.stringify([d.projetos, d.atividades, d.riscos, d.pendencias, d.decisoes, d.tecnicos, d.pmos, d.patrocinadores, d.gerentes]);
 type ChaveItens = 'atividades' | 'riscos' | 'pendencias';
 
 /** Copia os dados trocando os campos de um item (sem mutar o estado anterior). */
@@ -383,6 +388,9 @@ export function PortalProvider({ children }: { children: ReactNode }) {
   const [cacheAreas, setCacheAreas] = useState<Partial<Record<AreaTecnica, CacheArea>>>({});
   const { papel, definirDisponiveis, semPerfil } = usePapel();
   const area = areaDoPapel(papel);
+  const chaveWiki = wikiDoPapel(papel);
+  const [estadoWiki, setEstadoWiki] = useState<EstadoWiki>({});
+  const cacheWiki = useMemo(() => new CacheWiki(setEstadoWiki), []);
   const aplicarArea = useCallback((a: AreaTecnica, carga: CargaArea) => {
     setCacheAreas(prev => ({ ...prev, [a]: mesclarCargaArea(prev[a], carga) }));
   }, []);
@@ -466,16 +474,20 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       try {
         const f = await criarFonte();
         const nome = await f.entrar();
+        if (!vivo) return;
         // perfis: no modo conectado, só as funções de aplicativo (App Roles) do Entra ID; no piloto, todos (demonstração)
         const meus = expandirPapeis(f.papeis ? f.papeis().map(papelDaFuncao).filter((x): x is Papel => !!x) : PAPEIS);
         definirDisponiveis(meus);
         // sem nenhuma função do portal: para aqui (não carrega dados nem roda avisos automáticos)
         if (!meus.length) { if (vivo) { setFonte(f); setUsuario(nome); } return; }
         // Pré-carrega somente as BUs autorizadas; uma falha não bloqueia as outras experiências.
-        await Promise.all(AREAS_TECNICAS.filter(a => meus.some(p => areaDoPapel(p) === a)).map(async a => {
-          const carga = await lerCargaArea(f, a);
-          if (vivo) aplicarArea(a, carga);
-        }));
+        await Promise.all([
+          ...AREAS_TECNICAS.filter(a => meus.some(p => areaDoPapel(p) === a)).map(async a => {
+            const carga = await lerCargaArea(f, a);
+            if (vivo) aplicarArea(a, carga);
+          }),
+          ...wikisDosPapeis(meus).map(chave => cacheWiki.carregar(f, chave)),
+        ]);
         if (!vivo) return;
         somenteNovasAreas.current = meus.every(ehTecnicoNovaArea);
         if (somenteNovasAreas.current) {
@@ -555,15 +567,17 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     emSync.current = true;
     setSincronizando(true);
     try {
+      // Atualiza a Wiki em paralelo às outras leituras, sem depender da navegação.
+      const leituraWiki = chaveWiki ? cacheWiki.carregar(fonte, chaveWiki) : Promise.resolve();
       if (area) {
-        const carga = await lerCargaArea(fonte, area);
+        const [carga] = await Promise.all([lerCargaArea(fonte, area), leituraWiki]);
         aplicarArea(area, carga);
         ultimaSync.current = Date.now();
         setAtualizadoEm(horaAgora());
         if (manual) toast(carga.projetos.status === 'fulfilled' && (carga.cadastros.status === 'fulfilled' || fonte.modo === 'piloto') ? `Dados de ${area} atualizados.` : `Não foi possível atualizar todos os dados de ${area}.`);
         return;
       }
-      const novo = fonte.modoCliente && fonte.carregarCliente ? await fonte.carregarCliente() : await garantirGates(fonte, await fonte.carregar());
+      const [novo] = await Promise.all([fonte.modoCliente && fonte.carregarCliente ? fonte.carregarCliente() : fonte.carregar().then(d => garantirGates(fonte, d)), leituraWiki]);
       const nova = assinar(novo), mudou = nova !== assinatura.current;
       ultimaSync.current = Date.now();
       setAtualizadoEm(horaAgora());
@@ -578,7 +592,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       emSync.current = false;
       setSincronizando(false);
     }
-  }, [fonte, toast, aplicarRemarcadas, papel, area, aplicarArea]);
+  }, [fonte, toast, aplicarRemarcadas, papel, area, aplicarArea, chaveWiki, cacheWiki]);
 
   // releitura automática: intervalo + ao voltar para a aba
   useEffect(() => {
@@ -648,6 +662,11 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       erroCadastrosStorage: area ? cacheAreas[area]?.erroCadastros ?? '' : '',
       projetosStorage: area ? cacheAreas[area]?.projetos ?? null : null,
       erroProjetosStorage: area ? cacheAreas[area]?.erroProjetos ?? '' : '',
+      wikiDocs: chaveWiki ? estadoWiki[chaveWiki] : undefined,
+      async salvarDocWiki(doc) {
+        if (!chaveWiki) throw new Error('Seu perfil não tem acesso à Wiki.');
+        await cacheWiki.salvar(fonte, chaveWiki, doc);
+      },
 
       async salvarAtividade(cod, codigo, campos) {
         const atv = (dados.atividades[cod] || []).find(a => a.codigo === codigo)!;
@@ -1120,7 +1139,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     const ACOES_BLOQUEADAS_ENCERRADO = new Set<string>(['salvarAtividade', 'criarAtividade', 'importarCronograma', 'excluirAtividade', 'atualizarSemanal', 'lancarTarefas',
       'salvarRisco', 'criarRisco', 'excluirRisco', 'salvarPendencia', 'criarPendencia', 'excluirPendencia',
       'agendarReuniao', 'atualizarReuniao', 'cancelarReuniao', 'solicitarGate', 'decidirGate']);
-    const SEM_INDICADOR = new Set(['agenda', 'eventoDaAtividade', 'marcarNotificacoesLidas', 'atualizar', 'bloquear', 'historico', 'lerReuniao', 'reenviarHistorico', 'carregarPessoasApp']);
+    const SEM_INDICADOR = new Set(['agenda', 'eventoDaAtividade', 'marcarNotificacoesLidas', 'atualizar', 'bloquear', 'historico', 'lerReuniao', 'reenviarHistorico', 'carregarPessoasApp', 'salvarDocWiki']);
     const quem = `${usuario} (${nomePapel(papel)})`;
     for (const k of Object.keys(v) as (keyof PortalValor)[]) {
       const fn = v[k];
@@ -1158,7 +1177,7 @@ export function PortalProvider({ children }: { children: ReactNode }) {
       };
     }
     return v;
-  }, [dados, fonte, usuario, papel, hojeAtual, sincronizando, emAndamento, atualizadoEm, atualizar, aplicar, aplicarCom, bloquear, statusHistorico, pessoasApp, notificacoes, cacheAreas, area]);
+  }, [dados, fonte, usuario, papel, hojeAtual, sincronizando, emAndamento, atualizadoEm, atualizar, aplicar, aplicarCom, bloquear, statusHistorico, pessoasApp, notificacoes, cacheAreas, area, chaveWiki, estadoWiki, cacheWiki]);
 
   if (erro) {
     return (

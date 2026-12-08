@@ -18,7 +18,7 @@ function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean
   const eventos: { metodo: string; url: string; dados?: unknown }[] = [];
   const listas = Object.entries(LISTAS).map(([chave, displayName]) => ({ id: chave, displayName }));
   if (opcoes.cadastrosSeparados) listas.push(
-    { id: 'tecnicos', displayName: 'Portal Tecnicos' }, { id: 'pmos', displayName: 'Portal PMO' }, { id: 'patrocinadores', displayName: 'Portal Patrocinadores' }
+    { id: 'tecnicos', displayName: 'Portal Tecnicos' }, { id: 'pmos', displayName: 'Portal PMO' }, { id: 'gerentes', displayName: 'Portal gerentes' }, { id: 'patrocinadores', displayName: 'Portal Patrocinadores' }
   );
   const projeto: Item = { id: '11', fields: {
     Codigo: 'EXEMPLO-01', Title: 'Projeto exemplo', Cliente: 'Cliente Exemplo', Situacao: 'Ativo',
@@ -51,6 +51,7 @@ function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean
       if (url.includes('/columns?$select=name')) return [{ name: 'Predecessoras' }, { name: 'Lancada' }, { name: 'HorasPlanejadas' }];
       if (url.includes('/drives?$select=id,name,webUrl')) return [{ id: 'drive-1', name: cfg.biblioteca, webUrl: 'https://tenant.example/documentos' }];
       if (url.includes('/lists/tecnicos/items?')) return [{ id: '1', fields: { Title: 'Técnico', Email: 'tec@exemplo.com', Funcao: 'Técnico', Ativo: true } }];
+      if (url.includes('/lists/gerentes/items?')) return [{ id: '2', fields: { Title: 'GP cadastrado', Email: 'gp@exemplo.com', Ativo: true } }];
       if (url.includes('/lists/pmos/items?')) return [{ id: '1', fields: { Title: 'Gerente', Email: 'pmo@exemplo.com', Funcao: 'PMO', Ativo: true } }];
       if (url.includes('/lists/patrocinadores/items?')) return [{ id: '1', fields: { Title: 'Patrocinador', Email: 'pat@exemplo.com', Funcao: ['Patrocinador VMware', 'Patrocinador Geral'], Ativo: true } }, { id: '2', fields: { Title: 'Inativo', Email: 'inativo@exemplo.com', Funcao: ['Patrocinador Geral'], Ativo: false } }];
       if (url.includes('/lists/projetos/items?')) return [projeto];
@@ -72,7 +73,7 @@ function simularSharePoint(opcoes: { conflito?: boolean; colunaAusente?: boolean
   };
   // Injeta somente a comunicação de rede. Todas as regras de mapeamento/conflito da FonteSharePoint são reais.
   (fonte as unknown as { graph: typeof graph }).graph = graph;
-  return { fonte, eventos };
+  return { fonte, eventos, listas };
 }
 
 test('FonteSharePoint carrega listas, converte datas e relaciona atividades ao projeto', async () => {
@@ -191,9 +192,21 @@ test('FonteSharePoint lê três cadastros separados e converte escolha múltipla
   const d = await fonte.carregar();
   assert.deepEqual(d.tecnicos.map(t => t.email), ['tec@exemplo.com']);
   assert.deepEqual(d.pmos?.map(t => t.email), ['pmo@exemplo.com']);
+  assert.deepEqual(d.gerentes?.map(t => t.email), ['gp@exemplo.com']);
   assert.equal(d.patrocinadores?.[0].funcao, 'Patrocinador VMware;Patrocinador Geral');
   assert.equal(d.patrocinadores?.[1].ativo, false);
   const semListas = await simularSharePoint().fonte.carregar();
   assert.deepEqual(semListas.pmos, []);
+  assert.deepEqual(semListas.gerentes, []);
   assert.deepEqual(semListas.patrocinadores, []);
+});
+
+
+test('Portal Gerentes criado depois do login é descoberto na próxima sincronização', async () => {
+  const { fonte, listas } = simularSharePoint();
+  assert.deepEqual((await fonte.carregar()).gerentes, []);
+  listas.push({ id: 'gerentes', displayName: 'Portal Gerentes' });
+  const d = await fonte.carregar();
+  assert.deepEqual(d.gerentes?.map(t => t.email), ['gp@exemplo.com']);
+  assert.deepEqual(d.pmos, []);
 });

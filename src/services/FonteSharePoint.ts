@@ -120,6 +120,7 @@ export class FonteSharePoint implements FonteDados {
     // lista opcional: sem ela o portal funciona, só não oferece os técnicos
     this.idTecnicos = listas.find(x => x.displayName === 'Portal Tecnicos')?.id || '';
     this.idPmos = listas.find(x => x.displayName === 'Portal PMO')?.id || '';
+    this.idGerentes = listas.find(x => x.displayName.trim().toLowerCase() === 'portal gerentes')?.id || '';
     this.idPatrocinadores = listas.find(x => x.displayName === 'Portal Patrocinadores')?.id || '';
     this.idHistorico = listas.find(x => x.displayName === 'Portal Historico')?.id || '';
     this.idNotificacoes = listas.find(x => x.displayName === 'Portal Notificacoes')?.id || '';
@@ -139,6 +140,7 @@ export class FonteSharePoint implements FonteDados {
   private colunasAtividades = new Set<string>();
   private idTecnicos = '';
   private idPmos = '';
+  private idGerentes = '';
   private idPatrocinadores = '';
   private idHistorico = '';
   reuniaoGravavel() { return ['ReuniaoTeams', 'ReuniaoInicio', 'ReuniaoId'].every(c => this.colunasAtividades.has(c)); }
@@ -181,23 +183,29 @@ export class FonteSharePoint implements FonteDados {
 
   async carregar(): Promise<Dados> {
     await this.preparar();
+    // O cadastro pode ser provisionado depois do login. Nunca manter a ausência em cache.
+    if (!this.idGerentes) {
+      const listas = await this.graph.todos<{ id: string; displayName: string }>(`/sites/${this.siteId}/lists?$select=id,displayName`);
+      this.idGerentes = listas.find(x => x.displayName.trim().toLowerCase() === 'portal gerentes')?.id || '';
+    }
     this.gatesDuplicados = 0;
     const [P, A, R, Pe, G, D] = await Promise.all(
       (['projetos', 'atividades', 'riscos', 'pendencias', 'gates', 'decisoes'] as ChaveLista[]).map(k => this.itens(k))
     );
     // Arrays vazios são explícitos no modo conectado: nunca recorrer às funções administrativas antigas.
-    const lerCadastro = async (id: string, funcaoPadrao = ''): Promise<Tecnico[]> => {
+    const lerCadastro = async (id: string, funcaoPadrao = '', preservarFuncao = false): Promise<Tecnico[]> => {
       const itens = id ? await this.graph.todos<ItemLista>(`/sites/${this.siteId}/lists/${id}/items?$expand=fields&$top=500`) : [];
       return itens.map(it => ({
         _id: it.id, nome: txt(it.fields.Title).trim(), email: txt(it.fields.Email).trim(),
         funcao: funcaoComEspecialidade((Array.isArray(it.fields.Funcao) ? it.fields.Funcao.map(txt).join(';') : txt(it.fields.Funcao)), it.fields.Especialidade) || funcaoPadrao,
+        ...(preservarFuncao ? { funcaoCadastro: Array.isArray(it.fields.Funcao) ? it.fields.Funcao.map(txt).join(';') : txt(it.fields.Funcao) } : {}),
         ativo: it.fields.Ativo === undefined ? !!funcaoPadrao : it.fields.Ativo === true
       })).filter(t => t.nome);
     };
-    const [tecnicos, pmos, patrocinadores] = await Promise.all([
-      lerCadastro(this.idTecnicos, 'Técnico'), lerCadastro(this.idPmos), lerCadastro(this.idPatrocinadores)
+    const [tecnicos, pmos, patrocinadores, gerentes] = await Promise.all([
+      lerCadastro(this.idTecnicos, 'Técnico', true), lerCadastro(this.idPmos), lerCadastro(this.idPatrocinadores), lerCadastro(this.idGerentes, 'Gerente de projeto')
     ]);
-    const d: Dados = { referencia: this.hoje(), projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos, pmos, patrocinadores };
+    const d: Dados = { referencia: this.hoje(), projetos: [], atividades: {}, riscos: {}, pendencias: {}, decisoes: {}, documentos: {}, tecnicos, pmos, patrocinadores, gerentes };
     const codigoPorId: Record<string, string> = {};
 
     for (const it of P) {
