@@ -60,6 +60,11 @@ export function gerentesDoCadastro(d: Pick<Dados, 'tecnicos' | 'pmos'>): Tecnico
   if (d.pmos === undefined) return gerentesParaCadastro(d.tecnicos || []);
   return ativos(d.pmos).filter(t => !!t.email.trim() && (!t.funcao.trim() || /^pmo$/i.test(t.funcao.trim())));
 }
+/** Seleção de GP: no SharePoint, somente Portal Gerentes, inclusive quando vazio.
+ * Dados piloto/legados sem esse cadastro mantêm a compatibilidade anterior. */
+export function gerentesDeProjeto(d: Pick<Dados, 'tecnicos' | 'pmos' | 'gerentes'>): Tecnico[] {
+  return d.gerentes === undefined ? gerentesDoCadastro(d) : ativos(d.gerentes).filter(t => !!t.email.trim());
+}
 export function patrocinadoresDoCadastro(d: Pick<Dados, 'tecnicos' | 'patrocinadores'>): Tecnico[] {
   return d.patrocinadores ?? d.tecnicos ?? [];
 }
@@ -71,7 +76,7 @@ export function tecnicosDoCadastro(d: Pick<Dados, 'tecnicos' | 'pmos' | 'patroci
  * Não usa o perfil genérico Técnico do app, que não indica especialidade.
  */
 export function tecnicosParaImplementacao(lista: Tecnico[]): Tecnico[] {
-  return ativos(lista).filter(t => /^(vmware|servidor(?:es)?\s*\/\s*vmware)$/i.test((t.funcao || '').trim()));
+  return ativos(lista).filter(t => /^(vmware|servidor(?:es)?\s*\/\s*vmware)$/i.test((t.funcaoCadastro ?? t.funcao ?? '').trim()));
 }
 
 /** Descreve a função do cadastro, sem conceder permissões de login. */

@@ -2,7 +2,7 @@ import { areaDoPapel, type AreaTecnica } from '../lib/areasTecnicas';
 import { ehTecnicoImplementacao } from '../lib/permissoes';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ARQUIVOS_LOCAIS, DESCRICAO_ARQUIVO, FABRICANTES, areaWiki, fabricantesWikiArea, bibliotecaWikiArea, docParaTexto, juntarDocumentos, nomeCorreto, textoParaSecoes, tipoArquivo, urlLocal, type ArquivoWiki, type Fabricante, type Modelo, type ModeloSalvo } from '../lib/wiki';
+import { ARQUIVOS_LOCAIS, DESCRICAO_ARQUIVO, FABRICANTES, areaWiki, fabricantesWikiArea, bibliotecaWikiArea, docParaTexto, juntarDocumentos, nomeCorreto, textoParaSecoes, tipoArquivo, urlLocal, registroInternoWiki, juntarCoresWiki, normalizarCorWiki, salvarComoRegistroCorWiki, textoSobreCorWiki, linksWiki, juntarLinksWiki, novoIdLinkWiki, salvarComoRegistroLinkWiki, validarLinkWiki, type LinkWiki, type ArquivoWiki, type Fabricante, type Modelo, type ModeloSalvo } from '../lib/wiki';
 import { usePortal } from '../state/PortalContext';
 import { useToast } from '../state/ToastContext';
 import { usePapel } from '../state/PapelContext';
@@ -92,8 +92,10 @@ export function WikiPage() {
 function WikiConteudo({ area }: { area?: AreaTecnica }) {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const { fonte, cadastrosStorage } = usePortal();
-  const catalogo = useMemo(() => area ? fabricantesWikiArea(area, cadastrosStorage?.fabricantes || []) : FABRICANTES, [area, cadastrosStorage]);
+  const { fonte, cadastrosStorage, wikiDocs: salvos, salvarDocWiki } = usePortal();
+  const catalogoBase = useMemo(() => area ? fabricantesWikiArea(area, cadastrosStorage?.fabricantes || []) : FABRICANTES, [area, cadastrosStorage]);
+  const links = useMemo(() => linksWiki(salvos), [salvos]);
+  const catalogo = useMemo(() => juntarCoresWiki(juntarLinksWiki(catalogoBase, links), salvos), [catalogoBase, links, salvos]);
   const idsFabricantes = catalogo.map(f => f.id).join(',');
   const [arquivos, setArquivos] = useState<ArquivoWiki[]>(area ? [] : ARQUIVOS_LOCAIS);
   const [noSharePoint, setNoSharePoint] = useState(false);
@@ -121,14 +123,13 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
   useEffect(() => { carregarComprovacoes(); }, [fonte, idsFabricantes]); // eslint-disable-line react-hooks/exhaustive-deps
   const [destinoInicial, setDestinoInicial] = useState('');
   const [adicionando, setAdicionando] = useState(false);
-  const [salvos, setSalvos] = useState<ModeloSalvo[] | null | undefined>(undefined);
-  const carregarDocs = () => { (fonte.wikiDocs ? fonte.wikiDocs(area) : Promise.resolve(null)).then(setSalvos).catch(() => setSalvos(null)); };
-  useEffect(carregarDocs, [fonte]); // eslint-disable-line react-hooks/exhaustive-deps
-  const docs = useMemo(() => area ? (salvos || []).filter(d => !d.excluido) : juntarDocumentos(salvos || null), [salvos, area]);
+  const docs = useMemo(() => area ? (salvos || []).filter(d => !d.excluido && !registroInternoWiki(d)) : juntarDocumentos(salvos || null), [salvos, area]);
   /** edição: o técnico edita os documentos (precisa da lista "Portal Wiki" no modo conectado) */
   const podeEditar = true;
   const gravavel = !!fonte.salvarWikiDoc && salvos != null;
   const [editando, setEditando] = useState<ModeloSalvo | 'novo' | null>(null);
+  const [editorCor, setEditorCor] = useState<Fabricante | null>(null);
+  const [editorLink, setEditorLink] = useState<{ fabricante: string; inicial?: LinkWiki } | null>(null);
   const [busca, setBusca] = useState('');
   /** com termo digitado, a área principal mostra os resultados; ao abrir um, mostra o documento (com o termo marcado) */
   const [emResultado, setEmResultado] = useState(false);
@@ -151,7 +152,7 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
   const modelos = useMemo(() => docs.filter(m => confere(m.titulo, m.descricao, ...m.secoes.map(s => `${s.titulo} ${s.itens.join(' ')}`))), [q, docs]); // eslint-disable-line react-hooks/exhaustive-deps
   const arquivosFiltrados = useMemo(() => arquivos.filter(a => confere(a.nome, a.descricao, tipoArquivo(a.nome).rotulo)), [q, arquivos]); // eslint-disable-line react-hooks/exhaustive-deps
   const comprovFiltradas = useMemo(() => catalogo.flatMap(f => (comprovacoes[f.id] || []).filter(a => a.tipo !== 'pasta' && confere(a.nome, a.descricao, f.nome, a.pasta || '', 'comprovação edital')).map(a => ({ f, a }))), [q, comprovacoes, catalogo]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fabricantes = useMemo(() => catalogo.filter(f => confere(f.nome, f.sigla, f.descricao, ...f.dicas, ...f.sites.map(s => `${s.titulo} ${s.descricao}`)) || (!!q && comprovFiltradas.some(x => x.f.id === f.id))), [q, comprovFiltradas, catalogo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fabricantes = useMemo(() => catalogo.filter(f => confere(f.nome, f.sigla, f.descricao, ...f.dicas, ...f.sites.map(s => `${s.titulo} ${s.descricao} ${s.url}`)) || (!!q && comprovFiltradas.some(x => x.f.id === f.id))), [q, comprovFiltradas, catalogo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <main className="main">
@@ -183,7 +184,7 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
           {segmento === 'fab' && <>
             {fabricantes.map(f => (
               <button key={f.id} type="button" className={`wikiItem ${sel === `fab:${f.id}` ? 'on' : ''}`} onClick={() => { setEmResultado(true); abrir(`fab:${f.id}`); }}>
-                <span className="wikiSigla" style={{ background: f.cor }} aria-hidden="true">{f.sigla}</span>{f.nome}
+                <span className="wikiSigla" style={{ background: f.cor, color: textoSobreCorWiki(f.cor) }} aria-hidden="true">{f.sigla}</span>{f.nome}
               </button>
             ))}
             {!fabricantes.length && <p className="sub" style={{ padding: '2px 8px' }}>Nenhum fabricante encontrado.</p>}
@@ -247,10 +248,30 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
               await carregarComprovacoes(); setEditandoItem(null); toast(item.tipo === 'pasta' ? 'Pasta atualizada.' : 'Documento atualizado.');
             }} />
         )}
+        {editorCor && (
+          <EditorCor key={editorCor.id} fabricante={editorCor} corPadrao={catalogoBase.find(f => f.id === editorCor.id)?.cor || editorCor.cor}
+            gravavel={gravavel} aoFechar={() => setEditorCor(null)}
+            aoSalvar={async cor => {
+              const registro = salvarComoRegistroCorWiki(editorCor.id, cor);
+              await salvarDocWiki(registro);
+              setEditorCor(null); toast(cor === null ? 'Cor padrão restaurada.' : 'Cor do fabricante salva.');
+            }} />
+        )}
+        {editorLink && (
+          <EditorLink catalogo={catalogo} fabricanteInicial={editorLink.fabricante} inicial={editorLink.inicial} gravavel={gravavel}
+            aoFechar={() => setEditorLink(null)}
+            aoSalvar={async (link, excluido) => {
+              const registro = salvarComoRegistroLinkWiki(link, excluido);
+              await salvarDocWiki(registro);
+              setEditorLink(null); setEditando(null); setEmResultado(true); setBusca(''); abrir(`fab:${link.fabricante}`);
+              toast(excluido ? 'Link excluído.' : 'Link salvo.');
+            }} />
+        )}
         {adicionando && (
           <AdicionarWiki catalogo={catalogo} arquivos={arquivos} comprovacoes={comprovacoes} destinoInicial={destinoInicial} podeEnviar={noSharePoint && !!fonte.enviarArquivoWiki} piloto={fonte.modo === 'piloto'}
             aoFechar={() => { setAdicionando(false); setDestinoInicial(''); }}
             aoDocumento={() => { setAdicionando(false); setDestinoInicial(''); setEditando('novo'); setEmResultado(true); }}
+            aoLink={() => { setAdicionando(false); setDestinoInicial(''); setEditorLink({ fabricante: fab?.id || '' }); }}
             aoEnviar={async (arq, descricao, pasta) => {
               await fonte.enviarArquivoWiki!(arq, descricao, pasta, area);
               setAdicionando(false); setDestinoInicial(''); setEmResultado(true);
@@ -304,8 +325,8 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
             <EditorDoc inicial={editando === 'novo' ? null : editando} gravavel={gravavel} piloto={fonte.modo === 'piloto'}
               aoCancelar={() => setEditando(null)}
               aoSalvar={async d => {
-                await fonte.salvarWikiDoc!(d, area); toast(d.excluido ? 'Documento excluído.' : 'Documento salvo.');
-                setEditando(null); carregarDocs(); if (!d.excluido) abrir(`modelo:${d.id}`); else abrir(`modelo:${docs.find(x => x.id !== d.id)?.id || ''}`);
+                await salvarDocWiki(d); toast(d.excluido ? 'Documento excluído.' : 'Documento salvo.');
+                setEditando(null); if (!d.excluido) abrir(`modelo:${d.id}`); else abrir(`modelo:${docs.find(x => x.id !== d.id)?.id || ''}`);
               }} />
           )}
           {!editando && modelo && <VerModelo m={modelo} aoEditar={podeEditar ? () => setEditando(modelo) : undefined} termo={q ? busca : ''} aoCopiar={() => navigator.clipboard?.writeText(comoTexto(modelo)).then(() => toast('Modelo copiado.')).catch(() => toast('Não foi possível copiar.'))} />}
@@ -313,6 +334,9 @@ function WikiConteudo({ area }: { area?: AreaTecnica }) {
             documentos={comprovacoes[fab.id] || []} podeAdicionar={podeEditar} noSharePoint={noSharePoint} pasta={params.get('pasta') || ''}
             aoTrocarAba={a => setParams(a === 'comp' ? { item: `fab:${fab.id}`, aba: 'comp' } : { item: `fab:${fab.id}` }, { replace: true })}
             aoAbrirPasta={p => abrirComprovacao(fab.id, p)}
+            aoAlterarCor={podeEditar ? () => setEditorCor(fab) : undefined}
+            aoAdicionarLink={() => setEditorLink({ fabricante: fab.id })}
+            aoEditarLink={linkId => { const link = links.find(l => l.id === linkId); if (link) setEditorLink({ fabricante: link.fabricante, inicial: link }); }}
             aoAdicionar={() => { const p = params.get('pasta') || ''; setDestinoInicial(`Comprovacoes/${fab.id}${p ? '/' + p : ''}`); setAdicionando(true); }}
             aoCriarPasta={async nome => {
               const p = params.get('pasta') || '';
@@ -371,10 +395,11 @@ function VerModelo({ m, aoCopiar, termo = '', aoEditar, previa = false }: { m: M
   );
 }
 
-function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint, pasta, aoTrocarAba, aoAbrirPasta, aoAdicionar, aoCriarPasta, aoEditar, aoBaixar }: {
+function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint, pasta, aoTrocarAba, aoAbrirPasta, aoAdicionar, aoCriarPasta, aoEditar, aoBaixar, aoAdicionarLink, aoEditarLink, aoAlterarCor }: {
   f: Fabricante; aba: 'links' | 'comp'; termo: string; documentos: ArquivoWiki[]; podeAdicionar: boolean; noSharePoint: boolean; pasta: string;
   aoTrocarAba: (a: 'links' | 'comp') => void; aoAbrirPasta: (p: string) => void; aoAdicionar: () => void; aoCriarPasta: (nome: string) => Promise<void>;
   aoEditar: (a: ArquivoWiki) => void; aoBaixar: (a: ArquivoWiki) => void;
+  aoAdicionarLink: () => void; aoEditarLink: (id: string) => void; aoAlterarCor?: () => void;
 }) {
   const totalDocs = documentos.filter(a => a.tipo !== 'pasta').length;
   const naPasta = documentos.filter(a => (a.pasta || '') === pasta);
@@ -394,12 +419,13 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
     <>
       <div className="wikiTopo">
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <span className="wikiSigla grande" style={{ background: f.cor }} aria-hidden="true">{f.sigla}</span>
+          <span className="wikiSigla grande" style={{ background: f.cor, color: textoSobreCorWiki(f.cor) }} aria-hidden="true">{f.sigla}</span>
           <div>
             <div className="wikiTipo">{f.id === 'editais' ? 'Referências' : 'Fabricante'}</div>
             <h2 className="h2" style={{ fontSize: 24, fontWeight: 700 }}>{f.nome}</h2>
           </div>
         </div>
+        {aoAlterarCor && <button type="button" className="btn pq" onClick={aoAlterarCor}>Alterar cor</button>}
       </div>
       <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--medio)' }}>{f.descricao}</p>
       {comAbas && (
@@ -409,6 +435,7 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
         </div>
       )}
       {(!comAbas || aba === 'links') && <>
+      {podeAdicionar && <div className="linha" style={{ justifyContent: 'flex-end', margin: '4px 0 10px' }}><button type="button" className="btn pri pq" onClick={aoAdicionarLink}>+ Adicionar link</button></div>}
       {!f.sites.length && <p className="sub">Nenhum link cadastrado para este fabricante.</p>}
       {/* links agrupados (portal do parceiro, certificações, ferramentas, suporte); sem grupo = "Sites importantes" */}
       {Array.from(new Set(f.sites.map(x => x.grupo || 'Sites importantes'))).map(g => (
@@ -416,11 +443,14 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
           <h3 className="h3" style={{ fontSize: 15 }}>{g}</h3>
           <div className="wikiSites">
             {f.sites.filter(x => (x.grupo || 'Sites importantes') === g).map(x => (
-              <a key={x.url} className="wikiSite" href={x.url} target="_blank" rel="noopener noreferrer">
-                <span className="wikiSiteTit">{x.titulo} <span aria-hidden="true">↗</span></span>
-                <span className="sub">{x.descricao}</span>
-                <span className="wikiUrl">{x.url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '')}</span>
-              </a>
+              <div key={x.id || x.url} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+                <a className="wikiSite" style={{ flex: 1, overflowWrap: 'anywhere' }} href={x.url} target="_blank" rel="noopener noreferrer">
+                  <span className="wikiSiteTit">{x.titulo} <span aria-hidden="true">↗</span></span>
+                  <span className="sub">{x.descricao}</span>
+                  <span className="wikiUrl">{x.url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '')}</span>
+                </a>
+                {x.id && podeAdicionar && <button type="button" className="btn pq" style={{ alignSelf: 'flex-end' }} onClick={() => aoEditarLink(x.id!)}>Editar link</button>}
+              </div>
             ))}
           </div>
         </div>
@@ -431,7 +461,7 @@ function VerFabricante({ f, aba, termo, documentos, podeAdicionar, noSharePoint,
           <ul className="ul">{f.dicas.map(d => <li key={d}>{d}</li>)}</ul>
         </div>
       )}
-      <p className="sub" style={{ fontSize: 12 }}>Links oficiais dos fabricantes. Os portais de parceiro, de certificação e de suporte pedem login de cada pessoa.</p>
+      <p className="sub" style={{ fontSize: 12 }}>Referências oficiais e links cadastrados pela equipe. Alguns portais exigem login individual.</p>
       </>}
       {comAbas && aba === 'comp' && (
         <div className="wikiComprovacao">
@@ -611,10 +641,115 @@ function EditorDoc({ inicial, gravavel, piloto, aoSalvar, aoCancelar }: { inicia
   );
 }
 
+/** Personaliza apenas a identificação visual do fabricante, sem modificar seus links ou documentos. */
+function EditorCor({ fabricante, corPadrao, gravavel, aoFechar, aoSalvar }: {
+  fabricante: Fabricante; corPadrao: string; gravavel: boolean; aoFechar: () => void; aoSalvar: (cor: string | null) => Promise<void>;
+}) {
+  const [cor, setCor] = useState(fabricante.cor);
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const valida = normalizarCorWiki(cor);
+  const previa = valida || fabricante.cor;
+  const gravar = async (restaurar = false) => {
+    if (!gravavel || salvando) return;
+    if (!restaurar && !valida) { setErro('Informe uma cor válida no formato #RRGGBB.'); return; }
+    setSalvando(true); setErro('');
+    try { await aoSalvar(restaurar ? null : valida); }
+    catch (e) { setErro((e as Error).message); }
+    finally { setSalvando(false); }
+  };
+  return <>
+    <div className="fundoDr" onClick={() => !salvando && aoFechar()} />
+    <div className="modal" role="dialog" aria-modal="true" aria-label="Alterar cor do fabricante" style={{ width: 'min(440px, 94vw)' }}>
+      <h2 className="h3">Alterar cor do fabricante</h2>
+      <form onSubmit={e => { e.preventDefault(); void gravar(); }}>
+        <div className="linha" style={{ gap: 14, alignItems: 'center', margin: '16px 0' }}>
+          <span className="wikiSigla grande" style={{ background: previa, color: textoSobreCorWiki(previa) }} aria-hidden="true">{fabricante.sigla}</span>
+          <b>{fabricante.nome}</b>
+        </div>
+        {!gravavel && <Mensagem tipo="info">A lista da Wiki precisa estar disponível para salvar a cor. Confira o provisionamento e recarregue a página.</Mensagem>}
+        <div className="linha" style={{ gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+          <label className="campo">Cor
+            <input type="color" className="ctl" aria-label="Escolher cor" value={previa} disabled={salvando} onChange={e => setCor(e.target.value.toUpperCase())} style={{ width: 64, height: 40, padding: 4 }} />
+          </label>
+          <label className="campo" style={{ flex: '1 1 150px' }}>Código hexadecimal
+            <input className="ctl" autoFocus maxLength={7} value={cor} disabled={salvando} onChange={e => setCor(e.target.value)} placeholder="#RRGGBB" spellCheck={false} />
+          </label>
+        </div>
+        <p className="sub" style={{ marginTop: 10 }}>Cor padrão: {corPadrao}. A alteração será compartilhada com os usuários desta Wiki.</p>
+        {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
+        <div className="linha" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 14 }}>
+          <button type="button" className="btn pq" disabled={!gravavel || salvando} onClick={() => void gravar(true)}>Restaurar padrão</button>
+          <button type="button" className="btn" disabled={salvando} onClick={aoFechar}>Cancelar</button>
+          <button type="submit" className="btn pri" disabled={!gravavel || salvando || !valida}>{salvando ? 'Salvando…' : 'Salvar cor'}</button>
+        </div>
+      </form>
+    </div>
+  </>;
+}
+
+/** Cadastro e edição dos links adicionados pela equipe; os links originais ficam intactos. */
+function EditorLink({ catalogo, fabricanteInicial, inicial, gravavel, aoFechar, aoSalvar }: {
+  catalogo: Fabricante[]; fabricanteInicial: string; inicial?: LinkWiki; gravavel: boolean;
+  aoFechar: () => void; aoSalvar: (link: LinkWiki, excluido: boolean) => Promise<void>;
+}) {
+  const [fabricante, setFabricante] = useState(fabricanteInicial);
+  const [titulo, setTitulo] = useState(inicial?.titulo || '');
+  const [url, setUrl] = useState(inicial?.url || '');
+  const [descricao, setDescricao] = useState(inicial?.descricao || '');
+  const [id] = useState(() => inicial?.id || novoIdLinkWiki());
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const gravar = async (excluido = false) => {
+    const link = excluido && inicial ? inicial : { id, fabricante, titulo, url, descricao };
+    const problema = validarLinkWiki(link);
+    if (problema) { setErro(problema); return; }
+    if (!catalogo.some(f => f.id === link.fabricante)) { setErro('Selecione um fabricante disponível na Wiki.'); return; }
+    if (!gravavel || salvando) return;
+    setSalvando(true); setErro('');
+    try { await aoSalvar(link, excluido); }
+    catch (e) { setErro((e as Error).message); }
+    finally { setSalvando(false); }
+  };
+  return <>
+    <div className="fundoDr" onClick={() => !salvando && aoFechar()} />
+    <div className="modal" role="dialog" aria-modal="true" aria-label={inicial ? 'Editar link' : 'Adicionar link'} style={{ width: 'min(560px, 94vw)' }}>
+      <h2 className="h3">{inicial ? 'Editar link' : 'Adicionar link'}</h2>
+      {!gravavel && <Mensagem tipo="info">A lista da Wiki precisa estar disponível para salvar. Confira o provisionamento e recarregue a página.</Mensagem>}
+      <form onSubmit={e => { e.preventDefault(); void gravar(); }}>
+        {!fabricanteInicial && <label className="campo" style={{ marginTop: 10 }}>Fabricante *
+          <select className="ctl" value={fabricante} required disabled={salvando} onChange={e => setFabricante(e.target.value)}>
+            <option value="">Selecione o destino</option>
+            {catalogo.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+          </select>
+        </label>}
+        {!!fabricanteInicial && <p className="sub" style={{ marginTop: 10 }}>Destino: {catalogo.find(f => f.id === fabricanteInicial)?.nome}</p>}
+        <label className="campo" style={{ marginTop: 10 }}>Nome do link *
+          <input className="ctl" autoFocus required maxLength={250} value={titulo} disabled={salvando} onChange={e => setTitulo(e.target.value)} placeholder="Ex.: Portal de suporte" />
+        </label>
+        <label className="campo" style={{ marginTop: 10 }}>URL *
+          <input className="ctl" type="url" required value={url} disabled={salvando} onChange={e => setUrl(e.target.value)} placeholder="https://..." />
+        </label>
+        <label className="campo" style={{ marginTop: 10 }}>Descrição
+          <textarea className="ctl" rows={3} value={descricao} disabled={salvando} onChange={e => setDescricao(e.target.value)} placeholder="Para que serve o link" />
+        </label>
+        {erro && <Mensagem tipo="erro">{erro}</Mensagem>}
+        {confirmarExclusao && <Mensagem tipo="erro">Excluir o link “{inicial?.titulo}”? <button type="button" className="btn pq perigo" disabled={salvando} onClick={() => void gravar(true)}>Confirmar exclusão</button>{' '}<button type="button" className="btn pq" disabled={salvando} onClick={() => setConfirmarExclusao(false)}>Voltar</button></Mensagem>}
+        <div className="linha" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 14 }}>
+          {inicial && !confirmarExclusao && <button type="button" className="btn pq perigo" disabled={!gravavel || salvando} onClick={() => setConfirmarExclusao(true)}>Excluir</button>}
+          <button type="button" className="btn" disabled={salvando} onClick={aoFechar}>Cancelar</button>
+          <button type="submit" className="btn pri" disabled={!gravavel || salvando || confirmarExclusao}>{salvando ? 'Salvando…' : 'Salvar link'}</button>
+        </div>
+      </form>
+    </div>
+  </>;
+}
+
 /** Janela "+ Adicionar à Wiki": o técnico escolhe entre um documento (texto) e um arquivo (enviado ao SharePoint). */
-function AdicionarWiki({ catalogo, arquivos, comprovacoes, destinoInicial = '', podeEnviar, piloto, aoFechar, aoDocumento, aoEnviar }: {
+function AdicionarWiki({ catalogo, arquivos, comprovacoes, destinoInicial = '', podeEnviar, piloto, aoFechar, aoDocumento, aoEnviar, aoLink }: {
   catalogo: Fabricante[]; arquivos: ArquivoWiki[]; comprovacoes: Record<string, ArquivoWiki[]>; destinoInicial?: string; podeEnviar: boolean; piloto: boolean;
-  aoFechar: () => void; aoDocumento: () => void; aoEnviar: (a: File, descricao: string, pasta: string) => Promise<void>;
+  aoFechar: () => void; aoDocumento: () => void; aoLink: () => void; aoEnviar: (a: File, descricao: string, pasta: string) => Promise<void>;
 }) {
   const [modo, setModo] = useState<'escolha' | 'arquivo'>(destinoInicial ? 'arquivo' : 'escolha');
   /** onde guardar: '' = Arquivos da Wiki; 'Comprovacoes/<id>' = comprovação para editais do fabricante */
@@ -652,6 +787,11 @@ function AdicionarWiki({ catalogo, arquivos, comprovacoes, destinoInicial = '', 
                 <span className="wikiOpcaoIco" aria-hidden="true">📎</span>
                 <b>Arquivo</b>
                 <span className="sub">Word, Excel, PDF, PowerPoint… Vai para a biblioteca da Wiki do SharePoint: em “Arquivos” ou na comprovação para editais de um fabricante.</span>
+              </button>
+              <button type="button" className="wikiOpcao" onClick={aoLink}>
+                <span className="wikiOpcaoIco" aria-hidden="true">🔗</span>
+                <b>Link</b>
+                <span className="sub">Cadastre o nome, URL e descrição de uma referência na seção de links de um fabricante.</span>
               </button>
             </div>
             <div className="linha" style={{ justifyContent: 'flex-end', marginTop: 14 }}><button type="button" className="btn" onClick={aoFechar}>Cancelar</button></div>
@@ -738,7 +878,7 @@ function VisaoSegmento({ segmento, fabricantes, documentos, arquivos, filtrando,
         <div className="wikiGrade">
           {fabricantes.map(f => (
             <button key={f.id} type="button" className="wikiCartao" onClick={() => aoAbrir(`fab:${f.id}`)}>
-              <span className="wikiSigla grande" style={{ background: f.cor }} aria-hidden="true">{f.sigla}</span>
+              <span className="wikiSigla grande" style={{ background: f.cor, color: textoSobreCorWiki(f.cor) }} aria-hidden="true">{f.sigla}</span>
               <b>{f.nome}</b>
               <span className="sub">{f.descricao}</span>
               <span className="wikiCartaoPe">{f.sites.length} link(s) →</span>

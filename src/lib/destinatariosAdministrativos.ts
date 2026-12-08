@@ -1,13 +1,20 @@
 import type { Dados, Projeto } from '../types/models';
-import { gerentesDoCadastro, pessoasDaLista, patrocinadoresDoCadastro } from './pessoas';
+import { gerentesDeProjeto, gerentesDoCadastro, pessoasDaLista, patrocinadoresDoCadastro } from './pessoas';
 import { emailsEquipePermitida, emailsPatrocinadoresDoProjeto, papeisPatrocinioDaFuncao } from './patrocinadores';
 
-type Cadastros = Pick<Dados, 'tecnicos' | 'pmos' | 'patrocinadores'>;
+type Cadastros = Pick<Dados, 'tecnicos' | 'pmos' | 'patrocinadores' | 'gerentes'>;
 const norm = (s: string) => s.trim().toLowerCase();
 const unicos = (emails: string[]) => [...new Set(emails.map(norm).filter(Boolean))];
 
 /** PMO responsável, pelo nome já gravado no projeto; nunca usa o e-mail antigo da equipe no modo conectado. */
 export function emailsPmo(d: Cadastros, p?: Projeto, fallbackPiloto = ''): string[] {
+  if (p && d.gerentes !== undefined) {
+    const gerente = gerentesDeProjeto(d).filter(t => norm(t.nome) === norm(p.gerente));
+    if (gerente.length > 1) return [];
+    if (gerente.length === 1) return unicos([gerente[0].email]);
+    // Projetos antigos sem correspondência continuam encaminhados aos PMOs ativos.
+    return unicos(gerentesDoCadastro(d).map(t => t.email));
+  }
   if (d.pmos === undefined) {
     const gp = p?.equipe.find(x => x.email && /gerente|^gp$/i.test(x.funcao)) || p?.equipe.find(x => x.email && norm(x.nome) === norm(p.gerente));
     if (gp) return unicos([gp.email]);

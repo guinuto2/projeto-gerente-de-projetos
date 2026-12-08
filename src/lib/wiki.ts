@@ -5,7 +5,7 @@ import type { OpcaoStorage } from './projetosStorage';
  * Conteúdo da Wiki do técnico: documentos (qualificação técnica e modelos de questionamento) e fabricantes.
  */
 export interface Modelo { id: string; titulo: string; descricao: string; secoes: { titulo: string; itens: string[] }[] }
-export interface Site { titulo: string; descricao: string; url: string; grupo?: string }
+export interface Site { titulo: string; descricao: string; url: string; grupo?: string; id?: string }
 /** Documento de comprovação para editais, específico de um fabricante (link ou arquivo). */
 export interface Comprovacao { titulo: string; descricao?: string; url?: string }
 export interface Fabricante { id: string; nome: string; sigla: string; cor: string; descricao: string; sites: Site[]; dicas: string[]; comprovacoes?: Comprovacao[] }
@@ -358,6 +358,91 @@ export function tipoArquivo(nome: string): { rotulo: string; cor: string } {
 /** Documento salvo: substitui o padrão de mesmo id; "excluido" esconde um documento padrão. */
 export interface ModeloSalvo extends Modelo { excluido?: boolean; atualizadoPor?: string; atualizado?: string }
 
+/** Links cadastrados usam itens próprios na lista da Wiki, sem precisar de novas colunas.
+ * O prefixo com dois-pontos é reservado e não coincide com os IDs dos documentos. */
+export interface LinkWiki extends Site { id: string; fabricante: string }
+const PREFIXO_LINK = 'wiki-link:';
+export const registroLinkWiki = (d: Pick<ModeloSalvo, 'id'>) => d.id.startsWith(PREFIXO_LINK);
+
+/** Preferências de cor são registros próprios, invisíveis na seção Documentos. */
+const PREFIXO_COR = 'wiki-cor:';
+export const registroCorWiki = (d: Pick<ModeloSalvo, 'id'>) => d.id.startsWith(PREFIXO_COR);
+export const registroInternoWiki = (d: Pick<ModeloSalvo, 'id'>) => registroLinkWiki(d) || registroCorWiki(d);
+export function normalizarCorWiki(cor: string): string | null {
+  const v = cor.trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null;
+}
+export function salvarComoRegistroCorWiki(fabricante: string, cor: string | null): ModeloSalvo {
+  if (!/^[a-z0-9_-]+$/i.test(fabricante)) throw new Error('Fabricante inválido.');
+  const valor = cor === null ? null : normalizarCorWiki(cor);
+  if (cor !== null && !valor) throw new Error('Informe uma cor hexadecimal válida (#RRGGBB).');
+  return { id: PREFIXO_COR + fabricante, titulo: `Cor do fabricante: ${fabricante}`, descricao: '',
+    secoes: valor ? [{ titulo: 'Cor', itens: [valor] }] : [], excluido: valor === null };
+}
+export function juntarCoresWiki(catalogo: Fabricante[], salvos: ModeloSalvo[] | null | undefined): Fabricante[] {
+  const cores = new Map<string, string>();
+  for (const d of salvos || []) {
+    if (!registroCorWiki(d)) continue;
+    const id = d.id.slice(PREFIXO_COR.length);
+    const valor = Array.isArray(d.secoes) ? d.secoes.find(s => s?.titulo === 'Cor' && Array.isArray(s.itens))?.itens[0] : undefined;
+    const cor = !d.excluido && typeof valor === 'string' ? normalizarCorWiki(valor) : null;
+    if (cor) cores.set(id, cor); else cores.delete(id);
+  }
+  return catalogo.map(f => cores.has(f.id) ? { ...f, cor: cores.get(f.id)! } : f);
+}
+/** Texto preto ou branco conforme a luminância do fundo (WCAG). */
+export function textoSobreCorWiki(cor: string): string {
+  const hex = normalizarCorWiki(cor);
+  if (!hex) return '#FFFFFF';
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000000' : '#FFFFFF';
+}
+
+/** Aceita somente URLs web absolutas, sem credenciais embutidas. */
+export function urlLinkWiki(valor: string): string | null {
+  const texto = valor.trim();
+  if (!/^https?:\/\//i.test(texto) || /[\s\\]/.test(texto)) return null;
+  try {
+    const u = new URL(texto);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname && !u.username && !u.password ? u.href : null;
+  } catch { return null; }
+}
+
+export function validarLinkWiki(link: Pick<LinkWiki, 'titulo' | 'url' | 'fabricante'>): string {
+  if (!link.fabricante.trim()) return 'Selecione o fabricante.';
+  if (!link.titulo.trim()) return 'Informe o nome do link.';
+  if (link.titulo.trim().length > 250) return 'O nome deve ter até 250 caracteres.';
+  if (!urlLinkWiki(link.url)) return 'Informe uma URL válida, começando com https:// ou http://.';
+  return '';
+}
+
+export function novoIdLinkWiki(): string { return PREFIXO_LINK + crypto.randomUUID(); }
+export function salvarComoRegistroLinkWiki(link: LinkWiki, excluido = false): ModeloSalvo {
+  const erro = validarLinkWiki(link);
+  if (erro) throw new Error(erro);
+  if (!registroLinkWiki(link)) throw new Error('Identificador de link inválido.');
+  return { id: link.id, titulo: link.titulo.trim(), descricao: link.descricao.trim(),
+    secoes: [{ titulo: 'Fabricante', itens: [link.fabricante] }, { titulo: 'URL', itens: [urlLinkWiki(link.url)!] }], excluido };
+}
+
+export function linksWiki(salvos: ModeloSalvo[] | null | undefined): LinkWiki[] {
+  return (salvos || []).filter(d => registroLinkWiki(d) && !d.excluido).flatMap(d => {
+    if (!Array.isArray(d.secoes)) return [];
+    const campo = (titulo: string) => d.secoes.find(s => s?.titulo === titulo && Array.isArray(s.itens))?.itens[0];
+    const fabricante = campo('Fabricante'), url = campo('URL');
+    if (typeof fabricante !== 'string' || !fabricante.trim() || typeof url !== 'string' || !d.titulo?.trim()) return [];
+    const segura = urlLinkWiki(url);
+    return segura ? [{ id: d.id, fabricante, titulo: d.titulo, descricao: d.descricao || '', url: segura, grupo: 'Links cadastrados' }] : [];
+  });
+}
+
+export function juntarLinksWiki(catalogo: Fabricante[], links: LinkWiki[]): Fabricante[] {
+  return catalogo.map(f => ({ ...f, sites: [...f.sites, ...links.filter(l => l.fabricante === f.id)] }));
+}
+
 /**
  * Texto editável do documento. Marcações (uma por linha):
  *   # Seção        • tópico        1. passo        ## subtítulo        Obs.: ...        NOTA: ...
@@ -380,9 +465,10 @@ export function textoParaSecoes(texto: string): Modelo['secoes'] {
 }
 /** Junta os documentos padrão com os salvos (os salvos ganham; os marcados como excluídos somem). */
 export function juntarDocumentos(salvos: ModeloSalvo[] | null): ModeloSalvo[] {
-  const porId = new Map((salvos || []).map(d => [d.id, d]));
+  const documentos = (salvos || []).filter(d => !registroInternoWiki(d));
+  const porId = new Map(documentos.map(d => [d.id, d]));
   const base: ModeloSalvo[] = MODELOS.map(m => porId.get(m.id) || m);
-  const extras = (salvos || []).filter(d => !MODELOS.some(m => m.id === d.id));
+  const extras = documentos.filter(d => !MODELOS.some(m => m.id === d.id));
   return [...base, ...extras].filter(d => !d.excluido);
 }
 

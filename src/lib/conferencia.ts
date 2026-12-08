@@ -1,5 +1,6 @@
 import { ehTecnicoImplementacao } from './permissoes';
 import type { FormProjeto } from '../components/novo/formulario';
+import type { Tecnico } from '../types/models';
 import type { PessoaApp } from './pessoas';
 
 /** Domínio de e-mail da Systech (membros com empresa "Systech" devem usar este). */
@@ -11,7 +12,7 @@ const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  * cadastro correspondente, domínio fora do padrão da Systech, e-mail repetido, gerente que não é PMO, arquiteto que não é técnico,
  * equipe sem técnico e pessoas que ainda não têm acesso ao site no SharePoint.
  */
-export function conferirEquipe(f: FormProjeto, pessoas: PessoaApp[], usuariosSite: Set<string> | null): { erros: string[]; avisos: string[] } {
+export function conferirEquipe(f: FormProjeto, pessoas: PessoaApp[], usuariosSite: Set<string> | null, gerentes?: Tecnico[]): { erros: string[]; avisos: string[] } {
   const erros: string[] = [], avisos: string[] = [];
   const norm = (s: string) => s.trim().toLowerCase();
   const porNome = (n: string) => pessoas.find(p => norm(p.nome) === norm(n));
@@ -34,15 +35,17 @@ export function conferirEquipe(f: FormProjeto, pessoas: PessoaApp[], usuariosSit
     if (!email && /t[eé]cnico|arquiteto|gerente|patrocinador/i.test(m.funcao)) avisos.push(`${nome} (${m.funcao}) está sem e-mail — não vai receber avisos nem convites`);
     if (email) {
       vistos.set(email, norm(nome));
-      const cad = porNome(nome);
-      if (cad?.email && cad.email !== email) avisos.push(`${nome}: o e-mail na equipe (${email}) é diferente do cadastrado no portal (${cad.email})`);
+      const cad = gerentes !== undefined && /gerente|^gp$/i.test(m.funcao) ? gerentes.find(t => norm(t.nome) === norm(nome)) : porNome(nome);
+      if (cad?.email && norm(cad.email) !== email) avisos.push(`${nome}: o e-mail na equipe (${email}) é diferente do cadastrado no portal (${cad.email})`);
       if (norm(m.empresa || '') === 'systech' && !email.endsWith('@' + DOMINIO_SYSTECH)) avisos.push(`${nome}: e-mail fora do domínio @${DOMINIO_SYSTECH} (${email})`);
       if (usuariosSite && !usuariosSite.has(email)) avisos.push(`${nome} (${email}) ainda não tem acesso ao site no SharePoint — dê acesso para ele ver o projeto`);
     }
   }
   const gp = f.gerente.trim();
-  if (gp && pessoas.some(p => p.papeis.includes('PMO')) && !pessoas.some(p => p.papeis.includes('PMO') && norm(p.nome) === norm(gp)))
-    avisos.push(`o gerente de projeto (${gp}) não está ativo na lista Portal PMO`);
+  if (gp && gerentes !== undefined && !gerentes.some(t => t.ativo && t.email.trim() && norm(t.nome) === norm(gp)))
+    avisos.push(`o gerente de projeto (${gp}) não está ativo na lista Portal Gerentes`);
+  else if (gp && gerentes === undefined && pessoas.some(p => p.papeis.includes('PMO')) && !pessoas.some(p => p.papeis.includes('PMO') && norm(p.nome) === norm(gp)))
+    avisos.push(`o gerente de projeto (${gp}) não está ativo no cadastro de gerentes`);
   const arq = f.arquiteto.trim();
   if (arq && !pessoas.some(p => p.papeis.some(ehTecnicoImplementacao) && norm(p.nome) === norm(arq))) avisos.push(`o arquiteto (${arq}) não está como técnico na lista Portal Tecnicos`);
   if (!f.equipe.some(m => /t[eé]cnico|arquiteto/i.test(m.funcao) && m.nome.trim())) avisos.push('a equipe ainda não tem nenhum técnico nem arquiteto');

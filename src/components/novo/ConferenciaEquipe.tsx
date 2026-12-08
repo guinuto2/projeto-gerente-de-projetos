@@ -7,14 +7,14 @@ let cacheUsuarios: Promise<Set<string> | null> | null = null;
 
 /** Conferência das pessoas e e-mails do projeto (lista Portal Tecnicos e acesso ao site), sem nenhuma permissão extra. */
 export function useConferencia(form: FormProjeto | null) {
-  const { fonte, pessoasApp } = usePortal();
+  const { fonte, pessoasApp, dados } = usePortal();
   const [usuarios, setUsuarios] = useState<Set<string> | null>(null);
   useEffect(() => {
     if (!fonte.usuariosDoSite) return;
     if (!cacheUsuarios) cacheUsuarios = fonte.usuariosDoSite().catch(() => null);
     cacheUsuarios.then(setUsuarios);
   }, [fonte]);
-  return form ? conferirEquipe(form, pessoasApp, usuarios) : { erros: [], avisos: [] };
+  return form ? conferirEquipe(form, pessoasApp, usuarios, dados?.gerentes) : { erros: [], avisos: [] };
 }
 
 export function ConferenciaEquipe({ conf }: { conf: { erros: string[]; avisos: string[] } }) {
