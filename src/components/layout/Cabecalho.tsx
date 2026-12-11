@@ -9,7 +9,7 @@ import { usePortal } from '../../state/PortalContext';
 import { useToast } from '../../state/ToastContext';
 import { config } from '../../config/config';
 import { usePapel } from '../../state/PapelContext';
-import { SIGLA_PAPEL, nomePapel, ehTecnicoImplementacao, ehTecnicoNovaArea, type Papel } from '../../lib/permissoes';
+import { SIGLA_PAPEL, nomePapel, ehTecnicoImplementacao, ehTecnicoNovaArea, temPortfolioPorCliente, type Papel } from '../../lib/permissoes';
 import { aplicarTema, temaSalvo, type Tema } from '../../lib/tema';
 import { ehPatrocinador } from '../../lib/patrocinadores';
 
@@ -61,6 +61,7 @@ export function Cabecalho() {
             <MenuStorage recolhida={recolhida} area={area} />
           </> : <>
           <NavLink to="/" end className={classe} title={recolhida ? 'Portfólio' : undefined}><IconeNav nome="portfolio" /><span className="navTxt">Portfólio</span></NavLink>
+          {temPortfolioPorCliente(papel) && <NavLink to="/projetos" end className={classe} title={recolhida ? 'Projetos' : undefined}><IconeNav nome="projetos" /><span className="navTxt">Projetos</span></NavLink>}
           {pode('criarProjeto') && <NavLink to="/novo" className={classe} title={recolhida ? 'Novo projeto' : undefined}><IconeNav nome="novo" /><span className="navTxt">Novo projeto</span></NavLink>}
           {!novaArea && <NavLink to="/cronogramas" className={classe} title={recolhida ? 'Cronograma de execução' : undefined}><IconeNav nome="cronogramas" /><span className="navTxt">Cronograma de execução</span></NavLink>}
           {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe} title={recolhida ? 'Atualizar status' : undefined}><IconeNav nome="atualizar" /><span className="navTxt">Atualizar status</span></NavLink>}
@@ -157,10 +158,11 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
 }
 
 /** Ícones do menu (só desenho; o texto do link continua o mesmo). */
-function IconeNav({ nome }: { nome: 'portfolio' | 'novo' | 'cronogramas' | 'atualizar' | 'wiki' | 'financeiro' }) {
+function IconeNav({ nome }: { nome: 'portfolio' | 'projetos' | 'novo' | 'cronogramas' | 'atualizar' | 'wiki' | 'financeiro' }) {
   const p = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: 'navIco' };
   switch (nome) {
     case 'portfolio': return <svg {...p}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>;
+    case 'projetos': return <svg {...p}><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" /></svg>;
     case 'novo': return <svg {...p}><path d="M12 5v14M5 12h14" /></svg>;
     case 'cronogramas': return <svg {...p}><path d="M4 6h10M4 12h16M4 18h7" /></svg>;
     case 'atualizar': return <svg {...p}><path d="M20 6 9 17l-5-5" /></svg>;

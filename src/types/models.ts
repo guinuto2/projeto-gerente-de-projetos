@@ -98,6 +98,8 @@ export interface Atividade {
   reuniaoTipo?: string;
   /** responsável pela atividade (e-mail de alguém da equipe do projeto) */
   responsavel?: string;
+  /** quem também participou da atividade (e-mail de alguém da equipe ou nome de quem não é da equipe) — ver lib/participantes.ts */
+  participantes?: string[];
   /** (só na leitura) o responsável veio da atividade principal — ver lib/responsavel.ts */
   responsavelHerdado?: boolean;
   /* ---- atualização semanal ---- */

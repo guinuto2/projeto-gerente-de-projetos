@@ -4,6 +4,7 @@ import { usePortal } from '../../state/PortalContext';
 import { CAMPOS_RETRATO } from '../../lib/historico';
 import { horaRegistro, resumoAtualizacao, rotuloAcao, rotuloDia } from '../../lib/acompanhamento';
 import { dma } from '../../lib/datas';
+import { nomeParticipante } from '../../lib/participantes';
 
 type Retrato = Record<string, unknown>;
 const ler = (s?: string): Retrato | null => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
@@ -14,6 +15,7 @@ function valor(k: string, v: unknown, p: Projeto): string {
   if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
   if (k === 'percentual') return `${v}%`;
   if (k === 'horasRealizadas') return `${v} h`;
+  if (Array.isArray(v)) return v.length ? (k === 'participantes' ? v.map(x => nomeParticipante(String(x), p.equipe)) : v).join(', ') : '—';
   if (k === 'responsavel') return p.equipe.find(m => m.email.toLowerCase() === String(v).toLowerCase())?.nome || String(v);
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return dma(v.slice(0, 10));
   return String(v);

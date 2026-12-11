@@ -46,7 +46,7 @@ export function CabecalhoProjeto({ projeto: p }: { projeto: Projeto }) {
     <section className="card cab">
       <div className="cabTxt">
         <div className="tags">
-          <span className="tg" style={{ fontWeight: 600 }}>{p.tipo}</span>
+          <span className="tg" style={{ fontWeight: 600 }}>{papel === 'Patrocinador VMware' ? `Tipo de projeto: ${p.tipo || '—'}` : p.tipo}</span>
           {p.modeloFaturamento && papel !== 'Cliente' && <span className="tg" title="Modelo de faturamento">{p.modeloFaturamento}</span>}
           {p.parceiro && papel !== 'Cliente' && <span className="tg tagParceiro" title={`Terceirizado: ${p.parceiro}`}>Terceirizado</span>}
           <span className="sf" style={{ background: fundo, color: texto }}>Farol {p.farol.toLowerCase()}</span>

@@ -14,6 +14,8 @@ Arquivos: `src/pages/PainelStoragePage.tsx`, `src/lib/painelStorage.ts`, `src/se
 
 A data do edital vem da nova coluna **DataEdital** (*Data do edital*) de *Portal Projetos Storage*. Para criá-la numa lista existente, rode `-SomenteAreasTecnicas` (incremental).
 
+**Participantes da atividade.** Além do responsável, a atividade (e a subatividade) guarda quem também participou: marque pessoas da equipe do projeto ou adicione pelo nome quem não é da equipe (ex.: alguém do cliente). O campo fica no editor da atividade (PMO/gerente) e em *Atualizar status* (quem atualiza a tarefa); aparece na visão da atividade e no acompanhamento (antes e depois). No SharePoint é a coluna **Participantes** de *Portal Atividades* (uma pessoa por linha: e-mail de quem é da equipe ou o nome); rode `provisionar-portal.ps1` para criá-la. Antes disso o portal continua funcionando, só não grava os participantes.
+
 **Equipe de pré-vendas** (menu *Equipe*) — um cartão por técnico ativo com Função Storage em *Portal Tecnicos*, mesmo sem projeto, e também quem ainda responde por projeto ativo fora do cadastro (marcado "fora do cadastro ativo"). Mostra ativos, em execução, parados e concluídos (com os perdidos), a barra da carteira ativa por status e os projetos ativos do mais desatualizado ao mais recente. Clicar num projeto abre o painel lateral; **Ver projetos** abre a lista já filtrada pelo responsável.
 
 **Clientes** (menu *Clientes*) — os projetos de cada cliente juntos, com quantidade, ativos, responsáveis, fabricantes, status e última atualização. Clicar no cliente abre a lista de projetos filtrada por ele.

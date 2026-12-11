@@ -18,19 +18,22 @@ import { NovaSubatividade } from '../components/atualizacao/NovaSubatividade';
 import { BotaoAgendaAtividade } from '../components/agenda/BotaoAgendaAtividade';
 import { EditarAtividade } from '../components/projeto/editores/EditarAtividade';
 import { DocumentosAtividade } from '../components/atualizacao/DocumentosAtividade';
+import { SeletorParticipantes } from '../components/projeto/editores/SeletorParticipantes';
+import { normalizarParticipantes } from '../lib/participantes';
 import { VisaoAtividade } from '../components/projeto/editores/VisaoAtividade';
 import { AcompanhamentoAtividade } from '../components/projeto/AcompanhamentoAtividade';
 
 interface Form {
   status: StatusAtividade; percentual: string; termino: string; dataReal: string;
   dependeRdm: boolean; numeroRdm: string; impedimento: boolean; causaAtraso: string; horas: string; observacao: string;
-  teveReuniao: '' | 'Sim' | 'Não'; realizado: string;
+  teveReuniao: '' | 'Sim' | 'Não'; realizado: string; participantes: string[];
 }
 const paraForm = (a: Atividade): Form => ({
   status: a.status, percentual: String(a.percentual), termino: a.termino, dataReal: a.dataReal || '',
   dependeRdm: !!a.dependeRdm, numeroRdm: a.numeroRdm || '', impedimento: !!a.impedimento, causaAtraso: a.causaAtraso || '',
   horas: a.horasRealizadas === undefined ? '' : String(a.horasRealizadas), observacao: a.observacao || '',
-  teveReuniao: a.teveReuniao === undefined ? (a.reuniaoUrl ? 'Sim' : '') : a.teveReuniao ? 'Sim' : 'Não', realizado: a.realizado || ''
+  teveReuniao: a.teveReuniao === undefined ? (a.reuniaoUrl ? 'Sim' : '') : a.teveReuniao ? 'Sim' : 'Não', realizado: a.realizado || '',
+  participantes: a.participantes || []
 });
 const chave = (i: ItemSemana) => `${i.projeto.codigo}|${i.atividade.codigo}`;
 const normalizarBusca = (texto: string) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -154,7 +157,8 @@ export function AtualizacaoPage() {
         status: f.status, ...(f.status === 'Concluído' ? { percentual: 100 } : ehTecnico || !a.pai ? { percentual: pct } : {}), termino: f.termino, dataReal: f.dataReal,
         dependeRdm: f.dependeRdm, numeroRdm: f.dependeRdm ? f.numeroRdm.trim() : '', impedimento: f.impedimento,
         causaAtraso: f.causaAtraso, horasRealizadas: f.horas === '' ? undefined : Number(f.horas), observacao: f.observacao.trim(),
-        teveReuniao: f.teveReuniao === '' ? undefined : f.teveReuniao === 'Sim', realizado: f.realizado.trim()
+        teveReuniao: f.teveReuniao === '' ? undefined : f.teveReuniao === 'Sim', realizado: f.realizado.trim(),
+        participantes: normalizarParticipantes(f.participantes, a.responsavel || '')
       });
       toast(enviado ? `Atualização salva. Reprogramação avisada a ${enviado}.` : 'Atualização salva.');
       setEditando(false);
@@ -377,6 +381,8 @@ export function AtualizacaoPage() {
                 </label>
               )}
             </div>
+            <SeletorParticipantes equipe={item.projeto.equipe} valor={f.participantes} responsavel={item.atividade.responsavel || ''}
+              aoMudar={participantes => muda('participantes', participantes)} />
             <label className="campo">O que foi feito
               <textarea className="ctl" rows={3} disabled={!!bloqueioFase} value={f.realizado} onChange={e => muda('realizado', e.target.value)} placeholder="O que foi executado nesta atividade desde a última atualização." />
             </label>

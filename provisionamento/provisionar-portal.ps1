@@ -686,6 +686,8 @@ Campo $L 'ReuniaoId' 'Reunião · ID do evento' 'Text'
 Campo $L 'ReuniaoTipo' 'Reunião · tipo' 'Text'
 # v3.33: responsável e atualização semanal
 Campo $L 'ResponsavelEmail' 'Responsável (e-mail)' 'Text'
+# quem também participou da atividade: um por linha (e-mail de quem é da equipe ou nome de quem não é)
+Campo $L 'Participantes' 'Participantes' 'Note'
 CampoData $L 'DataReal' 'Data real'
 Campo $L 'DependeRDM' 'Depende de RDM' 'Boolean'
 Campo $L 'NumeroRDM' 'Nº da RDM' 'Text'

@@ -1,6 +1,6 @@
 import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { Link } from 'react-router-dom';
-import type { Atividade } from '../../types/models';
+import type { Atividade, Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
 import { useProjetosVisiveis } from '../../state/useProjetosVisiveis';
 import { usePapel } from '../../state/PapelContext';
@@ -12,17 +12,16 @@ import { Selo } from '../ui/Selo';
 const MAXIMO = 8;
 
 /** Atividades abertas que já passaram da data de término prevista, das mais atrasadas para as menos. */
-export function AtividadesAtrasadas() {
+export function AtividadesAtrasadas({ projetos, maximo = MAXIMO }: { projetos?: Projeto[]; maximo?: number } = {}) {
   const { dados, hoje } = usePortal();
-  const { projetos } = useProjetosVisiveis();
+  const { projetos: visiveis, identidade } = useProjetosVisiveis();
   const { papel } = usePapel();
-  const { identidade } = useProjetosVisiveis();
   // técnico: é dele se ele é o responsável (pelo e-mail ou, no piloto, pelo nome)
   const minha = (a: { responsavel?: string }) => !!a.responsavel && (a.responsavel.toLowerCase() === (identidade.email || '').toLowerCase() || (!identidade.email && !!identidade.nome));
   const aberta = (a: Atividade) => a.status !== 'Concluído' && a.status !== 'Cancelado';
   // dias úteis depois do término previsto até hoje
   const atraso = (a: Atividade) => Math.max(1, diasUteis(a.termino, hoje) - 1);
-  const itens = projetos.flatMap(p => {
+  const itens = (projetos ?? visiveis).flatMap(p => {
     const lista = dados.atividades[p.codigo] || [];
     return lista.filter(a => {
       if (!aberta(a) || !a.termino || a.termino >= hoje) return false;
@@ -42,7 +41,7 @@ export function AtividadesAtrasadas() {
         {itens.length > 0 && <span className="cnt">{itens.length}</span>}
       </div>
       <div className="lista" style={{ marginTop: 10 }}>
-        {itens.slice(0, MAXIMO).map(({ a, cod, dias }) => (
+        {itens.slice(0, maximo).map(({ a, cod, dias }) => (
           <Link key={cod + a.codigo} to={`/projeto/${encodeURIComponent(cod)}/cronograma`} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
             <div className="projTopo"><span className="projTag">{cod}</span><Selo valor={a.status} cores={SELO_STATUS} /></div>
             <div className="mTit">{ehTecnicoImplementacao(papel) ? a.nome : `${a.codigo} · ${a.nome}`}</div>
@@ -53,7 +52,7 @@ export function AtividadesAtrasadas() {
           </Link>
         ))}
         {!itens.length && <div className="sub">{ehTecnicoImplementacao(papel) ? 'Nenhuma tarefa atrasada.' : 'Nenhuma atividade atrasada.'}</div>}
-        {itens.length > MAXIMO && <Link to="/cronogramas" className="sub" style={{ display: 'block', paddingTop: 8 }}>Ver todas ({itens.length}) nos cronogramas →</Link>}
+        {itens.length > maximo && <Link to="/cronogramas" className="atrasadasTodas">Ver as {itens.length} atrasadas nos cronogramas →</Link>}
       </div>
     </section>
   );

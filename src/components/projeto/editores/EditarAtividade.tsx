@@ -1,5 +1,7 @@
 import { ehTecnicoImplementacao } from '../../../lib/permissoes';
 import { useRef, useState } from 'react';
+import { normalizarParticipantes } from '../../../lib/participantes';
+import { SeletorParticipantes } from './SeletorParticipantes';
 import { subatividadesParaNovoResponsavel } from '../../../lib/responsavel';
 import { useNavigate } from 'react-router-dom';
 import type { Atividade, Fase, NovaReuniao, Projeto, StatusAtividade } from '../../../types/models';
@@ -71,6 +73,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
     causaAtraso: existente?.causaAtraso || '',
     // subatividade nova já começa com o técnico responsável pela atividade principal
     responsavel: existente?.responsavel || principalInicial?.responsavel || '',
+    participantes: existente?.participantes || ([] as string[]),
     predecessoras: existente?.predecessoras || ([] as string[]),
     horasPlanejadas: existente?.horasPlanejadas === undefined ? '' : String(existente.horasPlanejadas),
     dataReal: existente?.dataReal || '',
@@ -149,6 +152,7 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
       ...(!existente?.pai || f.status === 'Concluído' ? { percentual: pct } : {}),
       inicio: f.inicio, termino: f.termino, marco: f.marco, descricao: f.descricao.trim(), observacao: f.observacao.trim(), causaAtraso: f.causaAtraso.trim(),
       responsavel: f.responsavel, predecessoras: f.predecessoras,
+      participantes: normalizarParticipantes(f.participantes, f.responsavel),
       horasPlanejadas: f.horasPlanejadas === '' ? undefined : Math.max(0, Number(f.horasPlanejadas) || 0),
       // conclusão: data real e horas realizadas (exigidas para "Concluído")
       ...(f.dataReal ? { dataReal: f.dataReal } : {}),
@@ -282,6 +286,11 @@ export function EditarAtividade({ projeto, codigo, faseInicial, aoFechar, aoCria
           </select>
           {estrutura && f.pai && sobrecarga && <span className="dica fds">Atenção: {projeto.equipe.find(m => m.email.toLowerCase() === f.responsavel)?.nome || 'esse técnico'} {sobrecarga}.</span>}
         </label>
+        <div className="fgCheia">
+          <SeletorParticipantes equipe={projeto.equipe} valor={f.participantes} responsavel={f.responsavel} desabilitado={!estrutura}
+            aoMudar={participantes => setF(s => ({ ...s, participantes }))} />
+          {estrutura && fonte.participantesGravaveis && !fonte.participantesGravaveis() && <span className="dica fds">Para gravar os participantes no SharePoint, rode o script provisionar-portal.ps1 (ele cria a coluna Participantes).</span>}
+        </div>
         {estrutura && !tarefasGravaveis && <Mensagem tipo="info">Para lançar tarefas e usar pré-requisitos, rode o script provisionar-portal.ps1 (sem -Piloto) e recarregue o portal.</Mensagem>}
         {nova && f.pai && estrutura && (
           <label className="chk"><input type="checkbox" checked={f.lancar} onChange={e => setF(s => ({ ...s, lancar: e.target.checked }))} />

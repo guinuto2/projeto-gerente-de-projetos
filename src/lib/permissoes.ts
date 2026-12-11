@@ -12,6 +12,7 @@ export const PAPEIS: Papel[] = ['Patrocinador Geral', 'Patrocinador VMware', 'PM
 export const nomePapel = (p: Papel): string => p === 'Técnico' ? 'Técnico VMware' : p;
 export const ehTecnicoImplementacao = (p: Papel): boolean => p === 'Técnico' || p === 'Técnico VMware/Servidor';
 export const ehTecnicoNovaArea = (p: Papel): boolean => p === 'Técnico Storage' || p === 'Técnico Client' || p === 'Técnico Servidores';
+export const temPortfolioPorCliente = (p: Papel): boolean => p === 'PMO' || p === 'Patrocinador VMware';
 
 export type Acao =
   | 'criarProjeto' | 'editarProjeto' | 'excluirProjeto'

@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
 import { avanco, faseAtual, pendenciasAbertas, proximoMarco, riscosAltos } from '../../lib/calculos';
-import { FASES } from '../../lib/constantes';
+import { FASES, normalizarTipo } from '../../lib/constantes';
 import { dm } from '../../lib/datas';
 
 const COR_FAROL: Record<string, string> = { Verde: 'var(--verde)', Amarelo: 'var(--amarelo)', Vermelho: 'var(--vermelho)' };
@@ -11,20 +11,24 @@ const COR_FAROL: Record<string, string> = { Verde: 'var(--verde)', Amarelo: 'var
  * Projetos do portfólio em tabela (PMO e patrocinadores). No PMO, mostra as informações do cartão de projeto
  * (fase, farol, avanço, atrasadas, horas, próximo marco e GP) e os riscos altos e pendências.
  * No patrocinador, mantém o mesmo layout, mas com Projeto, Fase, Arquiteto responsável e Avanço;
- * a coluna Avanço recebe maior destaque.
+ * a coluna Avanço recebe maior destaque. O perfil VMware também vê o modelo de faturamento.
  * A linha inteira abre o projeto; pelo teclado, o nome do projeto é o link.
  */
-export function TabelaProjetos({ projetos, patrocinador = false }: { projetos: Projeto[]; patrocinador?: boolean }) {
+export function TabelaProjetos({ projetos, patrocinador = false, patrocinadorVmware = false, mostrarSituacao = false }: {
+  projetos: Projeto[]; patrocinador?: boolean; patrocinadorVmware?: boolean; mostrarSituacao?: boolean;
+}) {
   const { dados, hoje } = usePortal();
   const navegar = useNavigate();
+  const colunaFaturamento = patrocinador && patrocinadorVmware;
   const h = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   return (
     <div className={`ptabelaCaixa${patrocinador ? ' ptabelaCaixaPatrocinador' : ''}`}>
-      <table className={`ptabela${patrocinador ? ' ptabelaPatrocinador' : ''}`}>
+      <table className={`ptabela${patrocinador ? ' ptabelaPatrocinador' : ''}${colunaFaturamento ? ' ptabelaComFaturamento' : ''}`}>
         <thead>
           {patrocinador ? (
             <tr>
               <th scope="col">Projeto</th>
+              {colunaFaturamento && <th scope="col">Modelo de faturamento</th>}
               <th scope="col">Fase</th>
               <th scope="col">Arquiteto responsável</th>
               <th scope="col">Avanço</th>
@@ -53,8 +57,9 @@ export function TabelaProjetos({ projetos, patrocinador = false }: { projetos: P
             const riscos = patrocinador ? 0 : riscosAltos(dados, p.codigo).length;
             const pendencias = pendenciasAbertas(dados, p.codigo).length;
             const px = patrocinador ? null : proximoMarco(dados, p.codigo, hoje);
+            const ativoVmware = !patrocinador && p.situacaoCadastro === 'Ativo' && normalizarTipo(p.tipo).trim().toLowerCase() === 'vmware';
             return (
-              <tr key={p.codigo} className="ptLinha"
+              <tr key={p.codigo} className={`ptLinha${ativoVmware ? ' ptLinhaAtivaVmware' : ''}`}
                 // a linha inteira abre o projeto (o clique no nome já é o link: não navega duas vezes)
                 onClick={e => { if (!(e.target as HTMLElement).closest('a')) navegar(`/projeto/${encodeURIComponent(p.codigo)}`); }}>
                 <td className="ptCelProjeto">
@@ -62,10 +67,20 @@ export function TabelaProjetos({ projetos, patrocinador = false }: { projetos: P
                     <span className="ptCod">{p.codigo}</span>
                     <span className="ptNome">{p.nome}</span>
                   </Link>
-                  <span className="ptMeta">{p.cliente.split(' · ')[0]}, {p.tipo}, GP {p.gerente || 'a definir'}</span>
-                  {patrocinador && <span className="ptMetaMobile">{p.cliente.split(' · ')[0]} · {p.tipo}</span>}
+                  {patrocinadorVmware ? (
+                    <span className="ptDadosProjeto">Tipo de projeto: <strong>{p.tipo || '—'}</strong></span>
+                  ) : (
+                    <>
+                      <span className="ptMeta">{p.cliente.split(' · ')[0]}, {p.tipo}, GP {p.gerente || 'a definir'}</span>
+                      {patrocinador && <span className="ptMetaMobile">{p.cliente.split(' · ')[0]} · {p.tipo}</span>}
+                    </>
+                  )}
+                  {mostrarSituacao && p.situacaoCadastro !== 'Ativo' && <span className="ptDadosProjeto">Situação: <strong>{p.situacaoCadastro}</strong></span>}
                 </td>
-                <td>
+                {colunaFaturamento && (
+                  <td className="ptCelFaturamento">{p.modeloFaturamento?.trim() || 'Não informado'}</td>
+                )}
+                <td className={patrocinador ? 'ptCelFase' : undefined}>
                   <span className="ptFases" aria-hidden="true">
                     {FASES.map((f, k) => {
                       // Monitoramento acompanha o Encerramento

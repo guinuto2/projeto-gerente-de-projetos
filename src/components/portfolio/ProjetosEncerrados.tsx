@@ -8,7 +8,7 @@ import { dma } from '../../lib/datas';
 const encerradoEm = (p: Projeto) => p.fases.find(g => g.gate === 'G4')?.dataAprovacao || p.terminoPrevisto || p.terminoBaseline;
 
 /** Lista compacta dos projetos com o G4 aprovado. */
-export function ProjetosEncerrados({ projetos }: { projetos: Projeto[] }) {
+export function ProjetosEncerrados({ projetos, mostrarFaturamento = false }: { projetos: Projeto[]; mostrarFaturamento?: boolean }) {
   const [aberto, setAberto] = useState(false);   // começa fechada
   const navegar = useNavigate();
   const lista = [...projetos].sort((a, b) => encerradoEm(b).localeCompare(encerradoEm(a)));
@@ -22,7 +22,9 @@ export function ProjetosEncerrados({ projetos }: { projetos: Projeto[] }) {
       {aberto && (lista.length ? (
         <div className="twrap" style={{ margin: '0 20px 20px' }}>
           <table className="tbl">
-            <thead><tr><th>Código</th><th>Projeto</th><th>Cliente</th><th>Tipo</th><th>GP</th><th>Encerrado em</th><th>Desvio</th></tr></thead>
+            <thead><tr><th>Código</th><th>Projeto</th><th>Cliente</th><th>Tipo</th>
+              {mostrarFaturamento && <th scope="col">Modelo de faturamento</th>}
+              <th>GP</th><th>Encerrado em</th><th>Desvio</th></tr></thead>
             <tbody>
               {lista.map(p => {
                 const dv = desvio(p);
@@ -32,6 +34,7 @@ export function ProjetosEncerrados({ projetos }: { projetos: Projeto[] }) {
                     <td style={{ minWidth: 220, fontWeight: 500 }}>{p.nome}</td>
                     <td>{p.cliente}</td>
                     <td>{p.tipo}</td>
+                    {mostrarFaturamento && <td>{p.modeloFaturamento?.trim() || 'Não informado'}</td>}
                     <td>{p.gerente || '—'}</td>
                     <td className="mono">{dma(encerradoEm(p))}</td>
                     <td className="mono" style={{ color: dv > 0 ? 'var(--txt-erro)' : 'inherit' }}>{dv > 0 ? `+${dv} d` : dv < 0 ? `${dv} d` : 'no prazo'}</td>
