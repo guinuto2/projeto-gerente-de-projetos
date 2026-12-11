@@ -1,6 +1,6 @@
 import { ehTecnicoImplementacao } from '../../lib/permissoes';
 import { Link } from 'react-router-dom';
-import type { Atividade } from '../../types/models';
+import type { Atividade, Projeto } from '../../types/models';
 import { usePortal } from '../../state/PortalContext';
 import { useProjetosVisiveis } from '../../state/useProjetosVisiveis';
 import { usePapel } from '../../state/PapelContext';
@@ -15,14 +15,14 @@ const MAXIMO = 8;
  * O que está acontecendo hoje: tarefas (subatividades) abertas cujo período inclui hoje (mesmo ainda "Planejado"),
  * mais as marcadas como em andamento ou bloqueadas e ainda no prazo. As que começam hoje aparecem primeiro.
  */
-export function EmAndamento() {
+export function EmAndamento({ projetos }: { projetos?: Projeto[] } = {}) {
   const { dados, hoje } = usePortal();
-  const { projetos } = useProjetosVisiveis();
+  const { projetos: visiveis } = useProjetosVisiveis();
   const { papel, pode } = usePapel();
   const aberta = (a: Atividade) => a.status !== 'Concluído' && a.status !== 'Cancelado';
   const noPeriodo = (a: Atividade) => !!a.inicio && !!a.termino && a.inicio <= hoje && a.termino >= hoje;
   // só as tarefas (subatividades) abertas, no prazo, que estão no período de hoje ou marcadas em andamento/bloqueadas
-  const itens = projetos.flatMap(p => {
+  const itens = (projetos ?? visiveis).flatMap(p => {
     const lista = dados.atividades[p.codigo] || [];
     return lista.filter(a => {
       if (!a.pai || !aberta(a)) return false;

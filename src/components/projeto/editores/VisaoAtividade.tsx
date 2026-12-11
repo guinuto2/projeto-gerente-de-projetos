@@ -4,6 +4,7 @@ import { dia, diasUteis, dma } from '../../../lib/datas';
 import { bloqueioFaseAtividade } from '../../../lib/validacoes';
 import { Mensagem } from '../../ui/Mensagem';
 import { Selo } from '../../ui/Selo';
+import { nomesParticipantes } from '../../../lib/participantes';
 
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const comDia = (s?: string) => { const d = s ? dia(s) : null; return d ? `${dma(s!)} (${SEMANA[d.getDay()]})` : '—'; };
@@ -37,6 +38,7 @@ export function VisaoAtividade({ projeto, a, filhos, lista = [], mostrarLancamen
         {linha('Fase', a.fase)}
         {linha('Equipe', a.equipe)}
         {linha('Responsável', respTexto)}
+        {(a.participantes?.length ?? 0) > 0 && linha('Participantes', nomesParticipantes(a, projeto.equipe).join(', '))}
         {a.pai && linha('Subatividade de', a.pai)}
         {a.pai && mostrarLancamento && linha('Lançada para o técnico', a.lancada === false ? 'Não — em preparação' : 'Sim')}
         {linha('Início previsto', comDia(a.inicio))}

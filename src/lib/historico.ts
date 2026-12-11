@@ -11,7 +11,7 @@ export interface Lancamento { cod: string; tipo: string; acao: string; descricao
 /** Campos que formam o "retrato" de uma atividade no acompanhamento. */
 export const CAMPOS_RETRATO: [keyof Atividade, string][] = [
   ['status', 'Status'], ['percentual', '% concluído'], ['inicio', 'Início previsto'], ['termino', 'Término previsto'], ['dataReal', 'Data real'],
-  ['responsavel', 'Responsável'], ['horasPlanejadas', 'Horas planejadas'], ['horasRealizadas', 'Horas realizadas'], ['teveReuniao', 'Teve reunião no Teams'], ['impedimento', 'Impedimento'],
+  ['responsavel', 'Responsável'], ['participantes', 'Participantes'], ['horasPlanejadas', 'Horas planejadas'], ['horasRealizadas', 'Horas realizadas'], ['teveReuniao', 'Teve reunião no Teams'], ['impedimento', 'Impedimento'],
   ['dependeRdm', 'Depende de RDM'], ['numeroRdm', 'Nº da RDM'], ['causaAtraso', 'Causa do atraso'], ['realizado', 'O que foi feito'], ['observacao', 'Próximo passo / observação']
 ];
 export const retrato = (a: Partial<Atividade>) => JSON.stringify(Object.fromEntries(CAMPOS_RETRATO.map(([k]) => [k, a[k] ?? null])));

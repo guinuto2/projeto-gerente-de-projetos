@@ -117,6 +117,8 @@ export interface FonteDados {
   reuniaoGravavel?(): boolean;
   /** false quando Portal Atividades ainda não tem as colunas Lancada/Predecessoras (rodar o script) */
   tarefasGravaveis?(): boolean;
+  /** dá para gravar os participantes da atividade (coluna Participantes) */
+  participantesGravaveis?(): boolean;
   /** envia e-mail pela conta logada; devolve o destinatário (só no modo SharePoint) */
   enviarEmail?(assunto: string, html: string, para?: string): Promise<string>;
   /** só no piloto: grava o estado atual no navegador */

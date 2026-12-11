@@ -7,10 +7,12 @@ import { Kpi } from '../ui/Kpi';
 import { diasVencida } from '../../lib/validacoes';
 import { usePapel } from '../../state/PapelContext';
 import { ehPatrocinador } from '../../lib/patrocinadores';
+import type { Projeto } from '../../types/models';
 
-export function IndicadoresPortfolio() {
+export function IndicadoresPortfolio({ projetos }: { projetos?: Projeto[] } = {}) {
   const { dados, hoje } = usePortal();
-  const { projetos: P } = useProjetosVisiveis();
+  const { projetos: visiveis } = useProjetosVisiveis();
+  const P = projetos ?? visiveis;
   const { papel } = usePapel();
   const patrocinador = ehPatrocinador(papel);
   const ativos = P.filter(p => p.situacaoCadastro === 'Ativo');

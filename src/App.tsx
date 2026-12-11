@@ -1,4 +1,5 @@
 import { areaDoPapel, prefixoArea } from './lib/areasTecnicas';
+import { temPortfolioPorCliente } from './lib/permissoes';
 import { useState } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { TelaInicial } from './components/layout/TelaInicial';
@@ -69,6 +70,7 @@ function RotasPortal() {
   return (
           <Routes>
             <Route path="/" element={<PortfolioPage />} />
+            {temPortfolioPorCliente(papel) && <Route path="/projetos" element={<PortfolioPage listaCompleta />} />}
             <Route path="/projeto/:codigo" element={<ProjetoPage />} />
             <Route path="/projeto/:codigo/:aba" element={<ProjetoPage />} />
             <Route path="/novo" element={<NovoProjetoPage />} />

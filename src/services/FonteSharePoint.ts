@@ -14,6 +14,7 @@ import { ProjetosStorageSharePoint } from './storage';
 import type { NovoProjetoStorage } from '../lib/projetosStorage';
 import { funcaoComEspecialidade } from '../lib/pessoas';
 import { AgendaSemPermissao, PROPRIEDADE_ATIVIDADE, type EventoAgenda } from '../lib/agenda';
+import { lerParticipantes } from '../lib/participantes';
 
 /** Nomes das listas criadas por provisionar-portal.ps1. */
 export const LISTAS = {
@@ -68,7 +69,7 @@ const COLUNAS_ATIVIDADE: Record<string, string> = {
   inicio: 'DataInicio', termino: 'DataTermino', baselineInicio: 'DataBaselineInicio', baselineTermino: 'DataBaselineTermino',
   status: 'Status', percentual: 'Percentual', pai: 'AtividadePai', observacao: 'Observacao',
   reuniaoUrl: 'ReuniaoTeams', reuniaoInicio: 'ReuniaoInicio', reuniaoId: 'ReuniaoId', reuniaoTipo: 'ReuniaoTipo',
-  responsavel: 'ResponsavelEmail', dataReal: 'DataReal', dependeRdm: 'DependeRDM', numeroRdm: 'NumeroRDM', impedimento: 'Impedimento',
+  responsavel: 'ResponsavelEmail', participantes: 'Participantes', dataReal: 'DataReal', dependeRdm: 'DependeRDM', numeroRdm: 'NumeroRDM', impedimento: 'Impedimento',
   causaAtraso: 'CausaAtraso', horasRealizadas: 'HorasRealizadas', dataUltimaAtualizacao: 'DataUltimaAtualizacao', atualizadoPor: 'AtualizadoPor',
   teveReuniao: 'TeveReuniao', realizado: 'Realizado', avisoAtraso: 'AvisoAtraso', lancada: 'Lancada', predecessoras: 'Predecessoras', horasPlanejadas: 'HorasPlanejadas'
 };
@@ -145,6 +146,8 @@ export class FonteSharePoint implements FonteDados {
   private idHistorico = '';
   reuniaoGravavel() { return ['ReuniaoTeams', 'ReuniaoInicio', 'ReuniaoId'].every(c => this.colunasAtividades.has(c)); }
   tarefasGravaveis() { return ['Lancada', 'Predecessoras'].every(c => this.colunasAtividades.has(c)); }
+  /** a lista Portal Atividades já tem a coluna Participantes (o provisionamento cria) */
+  participantesGravaveis() { return this.colunasAtividades.has('Participantes'); }
 
   /** Colunas que o site ainda não tem (rodar provisionar-portal.ps1 cria). */
   colunasAusentes = new Set<string>();
@@ -246,7 +249,7 @@ export class FonteSharePoint implements FonteDados {
         status: (txt(f.Status) || 'Planejado') as Atividade['status'], percentual: num(f.Percentual),
         pai: txt(f.AtividadePai), observacao: txt(f.Observacao),
         reuniaoUrl: txt(f.ReuniaoTeams) || undefined, reuniaoInicio: txt(f.ReuniaoInicio) || undefined, reuniaoId: txt(f.ReuniaoId) || undefined, reuniaoTipo: txt(f.ReuniaoTipo) || undefined,
-        responsavel: txt(f.ResponsavelEmail) || undefined, dataReal: isoDeDataHora(f.DataReal as string) || undefined,
+        responsavel: txt(f.ResponsavelEmail) || undefined, participantes: f.Participantes ? lerParticipantes(f.Participantes) : undefined, dataReal: isoDeDataHora(f.DataReal as string) || undefined,
         dependeRdm: !!f.DependeRDM, numeroRdm: txt(f.NumeroRDM) || undefined, impedimento: !!f.Impedimento,
         causaAtraso: txt(f.CausaAtraso) || undefined, horasRealizadas: f.HorasRealizadas == null ? undefined : num(f.HorasRealizadas),
         dataUltimaAtualizacao: isoDeDataHora(f.DataUltimaAtualizacao as string) || undefined, atualizadoPor: txt(f.AtualizadoPor) || undefined,
