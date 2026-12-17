@@ -156,6 +156,98 @@ body { font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
 /* ---------- portfólio no formato do protótipo ---------- */
 .portfolioTopo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+
+/* Equipe do patrocinador VMware */
+.equipeVmware { gap: 22px; padding-top: 32px; }
+.equipeVmwareFiltros, .equipeVmwareFiltro { display: flex; align-items: center; gap: 8px; }
+.equipeVmwareFiltros { flex-wrap: wrap; width: min(436px, 100%); }
+.equipeVmwareFiltros .pjsBusca { flex: 1 1 220px; min-width: 0; }
+.equipeVmwareFiltros .ctl { border-radius: 3px; }
+.equipeVmwareFiltros .ctl::placeholder { color: var(--suave); opacity: 1; }
+.equipeVmwareFiltro { font-size: 13px; color: var(--suave); }
+.equipeVmwareFiltro select { width: 117px; height: 40px; }
+.equipeVmwareGrupo { container-type: inline-size; }
+.equipeVmwareGrupo .h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 10px; font-size: 16px; line-height: 20px; }
+.equipeVmwareGrupo .h3 span { font-size: 13px; font-weight: 400; color: var(--suave); }
+.equipeVmwareTabela {
+  width: 100%; table-layout: fixed; border-spacing: 0; border: 1px solid var(--borda);
+  border-radius: 4px; overflow: hidden; background: var(--superficie); font-size: 14px; text-align: left;
+}
+.equipeVmwareTabela th, .equipeVmwareTabela td { text-align: left; padding: 12px 14px; overflow-wrap: anywhere; }
+.equipeVmwareTabela thead th {
+  padding-block: 10px; background: var(--cinza); color: var(--suave); border-bottom: 1px solid var(--borda);
+  font-size: 11.5px; line-height: 14px; text-transform: uppercase; letter-spacing: .04em;
+}
+.equipeVmwareTabela thead th:nth-child(1) { width: 28%; }
+.equipeVmwareTabela thead th:nth-child(2) { width: 18%; }
+.equipeVmwareTabela thead th:nth-child(3) { width: 30%; }
+.equipeVmwareTabela tbody tr + tr > * { border-top: 1px solid var(--borda2); }
+.equipeVmwareTabela tbody tr:hover, .equipeVmwareTabela tbody tr:focus-within { background: var(--cinza); }
+.equipeVmwareNome { display: flex; align-items: center; gap: 10px; }
+.equipeVmwareAvatar {
+  display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 3px;
+  color: var(--medio); background: var(--borda2); font-size: 12px; font-weight: 700;
+}
+.equipeVmwareAvatar.ocupado { color: var(--superficie); background: var(--texto); }
+.equipeVmwareStatus {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 2px;
+  color: var(--medio); background: var(--borda2); font-size: 12px; font-weight: 600; line-height: 15px;
+}
+.equipeVmwareStatus::before { content: ""; flex: 0 0 7px; height: 7px; border-radius: 50%; background: var(--texto); }
+.equipeVmwareStatus.livre { color: var(--txt-ok); background: var(--fase-ok-bg); }
+.equipeVmwareStatus.livre::before { background: var(--verde); }
+.equipeVmwareStatus.atraso { color: var(--txt-erro); background: #FCE4DF; }
+.equipeVmwareStatus.atraso::before { background: var(--vermelho); }
+.equipeVmwareProjetos { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: var(--suave); }
+.equipeVmwareProjetos a {
+  padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--vinhoBorda) 65%, var(--superficie)); border-radius: 2px;
+  background: color-mix(in srgb, var(--vinhoClaro) 45%, var(--superficie)); text-decoration: none;
+  font: 600 11px/13px 'IBM Plex Mono', Consolas, monospace;
+}
+.equipeVmwareProjetos a:hover { background: var(--vinhoClaro); border-color: var(--vinho); }
+.equipeVmwareCarga { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.equipeVmwareCarga span[aria-hidden] { display: flex; gap: 2px; }
+.equipeVmwareCarga i { width: 14px; height: 8px; background: var(--borda); }
+.equipeVmwareCarga i.cheio { background: var(--texto); }
+.equipeVmwareTabela td:last-child { text-align: right; }
+.equipeVmwareTabela .linkBtn { padding: 8px 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.equipeVmwareTarefa { display: grid; gap: 5px; font-size: 14px; color: var(--texto); text-decoration: none; overflow-wrap: anywhere; }
+.equipeVmwareTarefa + .equipeVmwareTarefa { border-top: 1px solid var(--borda2); padding-top: 16px; }
+.equipeVmwareTarefa:hover strong { text-decoration: underline; }
+.equipeVmwareTarefa .atraso { color: var(--txt-erro); font-size: 12px; font-weight: 600; }
+:root[data-theme="dark"] .equipeVmwareStatus.atraso { background: #3A2321; }
+:root[data-theme="dark"] .equipeVmwareProjetos a, :root[data-theme="dark"] .equipeVmwareTabela .linkBtn { color: #F4A99F; }
+@container (max-width: 970px) {
+  .equipeVmwareTabela th, .equipeVmwareTabela td { padding-inline: 9px; }
+  .equipeVmwareTabela thead th:nth-child(1) { width: 25%; }
+  .equipeVmwareTabela thead th:nth-child(2) { width: 21%; }
+  .equipeVmwareTabela thead th:nth-child(3) { width: auto; }
+  .equipeVmwareTabela thead th:nth-child(4), .equipeVmwareTabela thead th:nth-child(5) { width: 106px; }
+}
+@container (max-width: 740px) {
+  .equipeVmwareTabela, .equipeVmwareTabela tbody { display: block; }
+  .equipeVmwareTabela thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .equipeVmwareTabela tbody tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px; }
+  .equipeVmwareTabela tbody tr + tr { border-top: 1px solid var(--borda); }
+  .equipeVmwareTabela tbody tr + tr > * { border: 0; }
+  .equipeVmwareTabela th, .equipeVmwareTabela td { min-width: 0; padding: 0; }
+  .equipeVmwareTabela td:nth-child(2) { text-align: right; }
+  .equipeVmwareTabela td:nth-child(3) { grid-column: 1 / -1; }
+  .equipeVmwareProjetos:has(a)::before { content: "Projetos ativos"; font-size: 12px; }
+  .equipeVmwareTabela td:nth-child(3):not(:has(a)) { display: none; }
+  .equipeVmwareCarga::before { content: "Carga"; color: var(--suave); font-size: 12px; }
+}
+@container (max-width: 410px) {
+  .equipeVmwareTabela th[scope="row"] { grid-column: 1 / -1; }
+  .equipeVmwareTabela td:nth-child(2) { grid-column: 1 / -1; text-align: left; }
+}
+@media (max-width: 760px) {
+  .equipeVmware { padding-top: 20px; }
+  .equipeVmwareFiltros { width: 100%; }
+  .equipeVmwareFiltro { flex-grow: 1; }
+  .equipeVmwareFiltro select { flex-grow: 1; }
+}
+
 .aside.portfolioPainelGeral {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));

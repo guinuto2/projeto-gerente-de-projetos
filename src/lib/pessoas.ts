@@ -17,6 +17,11 @@ export const TECNICOS_PADRAO: Tecnico[] = [
 export const ativos = (lista: Tecnico[]): Tecnico[] =>
   lista.filter(t => t.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
+export function iniciaisPessoa(nome: string): string {
+  const partes = nome.trim().split(/\s+/).filter(x => !/^(d[aeo]s?|e)$/i.test(x));
+  return ((partes[0]?.[0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+}
+
 export const tecnicoPorNome = (lista: Tecnico[], nome: string): Tecnico | undefined =>
   lista.find(t => t.nome.toLowerCase() === nome.trim().toLowerCase());
 

@@ -16,13 +16,13 @@ import { NovoProjetoPage } from './pages/NovoProjetoPage';
 import { EditarProjetoPage } from './pages/EditarProjetoPage';
 import { AtualizacaoPage } from './pages/AtualizacaoPage';
 import { CronogramasPage } from './pages/CronogramasPage';
-import { FinanceiroPage } from './pages/FinanceiroPage';
 
 import { AreaTecnicaPage } from './pages/AreaTecnicaPage';
 import { NovoProjetoStorage } from './components/storage/NovoProjetoStorage';
 import { PainelStoragePage } from './pages/PainelStoragePage';
 import { ProjetosStoragePage } from './pages/ProjetosStoragePage';
 import { EquipeStoragePage } from './pages/EquipeStoragePage';
+import { EquipeVmwarePage } from './pages/EquipeVmwarePage';
 import { ClientesStoragePage } from './pages/ClientesStoragePage';
 import { WikiPage } from './pages/WikiPage';
 
@@ -71,13 +71,13 @@ function RotasPortal() {
           <Routes>
             <Route path="/" element={<PortfolioPage />} />
             {temPortfolioPorCliente(papel) && <Route path="/projetos" element={<PortfolioPage listaCompleta />} />}
+            {papel === 'Patrocinador VMware' && <Route path="/equipe" element={<EquipeVmwarePage />} />}
             <Route path="/projeto/:codigo" element={<ProjetoPage />} />
             <Route path="/projeto/:codigo/:aba" element={<ProjetoPage />} />
             <Route path="/novo" element={<NovoProjetoPage />} />
             <Route path="/editar/:codigo" element={<EditarProjetoPage />} />
             <Route path="/atualizar" element={<AtualizacaoPage />} />
             <Route path="/cronogramas" element={<CronogramasPage />} />
-            <Route path="/financeiro" element={<FinanceiroPage />} />
             <Route path="/wiki" element={<WikiPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
