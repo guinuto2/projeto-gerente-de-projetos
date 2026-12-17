@@ -11,7 +11,6 @@ import { config } from '../../config/config';
 import { usePapel } from '../../state/PapelContext';
 import { SIGLA_PAPEL, nomePapel, ehTecnicoImplementacao, ehTecnicoNovaArea, temPortfolioPorCliente, type Papel } from '../../lib/permissoes';
 import { aplicarTema, temaSalvo, type Tema } from '../../lib/tema';
-import { ehPatrocinador } from '../../lib/patrocinadores';
 
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
 
@@ -62,11 +61,11 @@ export function Cabecalho() {
           </> : <>
           <NavLink to="/" end className={classe} title={recolhida ? 'Portfólio' : undefined}><IconeNav nome="portfolio" /><span className="navTxt">Portfólio</span></NavLink>
           {temPortfolioPorCliente(papel) && <NavLink to="/projetos" end className={classe} title={recolhida ? 'Projetos' : undefined}><IconeNav nome="projetos" /><span className="navTxt">Projetos</span></NavLink>}
+          {papel === 'Patrocinador VMware' && <NavLink to="/equipe" end className={classe} title={recolhida ? 'Equipe' : undefined}><IconeNav nome="equipe" /><span className="navTxt">Equipe</span></NavLink>}
           {pode('criarProjeto') && <NavLink to="/novo" className={classe} title={recolhida ? 'Novo projeto' : undefined}><IconeNav nome="novo" /><span className="navTxt">Novo projeto</span></NavLink>}
           {!novaArea && <NavLink to="/cronogramas" className={classe} title={recolhida ? 'Cronograma de execução' : undefined}><IconeNav nome="cronogramas" /><span className="navTxt">Cronograma de execução</span></NavLink>}
           {pode('atualizarAtividade') && <NavLink to="/atualizar" className={classe} title={recolhida ? 'Atualizar status' : undefined}><IconeNav nome="atualizar" /><span className="navTxt">Atualizar status</span></NavLink>}
           {ehTecnicoImplementacao(papel) && <NavLink to="/wiki" className={classe} title={recolhida ? 'Wiki' : undefined}><IconeNav nome="wiki" /><span className="navTxt">Wiki</span></NavLink>}
-          {(papel === 'PMO' || ehPatrocinador(papel)) && <NavLink to="/financeiro" className={classe} title={recolhida ? 'Financeiro' : undefined}><IconeNav nome="financeiro" /><span className="navTxt">Financeiro</span></NavLink>}
           </>}
         </nav>
         {config.dataSimulada && <span className="dataSimulada" title="config.js: dataSimulada">Data simulada · {config.dataSimulada.split('-').reverse().join('/')}</span>}
@@ -158,15 +157,15 @@ function MenuUsuario({ nome, piloto, papel, disponiveis, status, sincronizando, 
 }
 
 /** Ícones do menu (só desenho; o texto do link continua o mesmo). */
-function IconeNav({ nome }: { nome: 'portfolio' | 'projetos' | 'novo' | 'cronogramas' | 'atualizar' | 'wiki' | 'financeiro' }) {
+function IconeNav({ nome }: { nome: 'portfolio' | 'projetos' | 'equipe' | 'novo' | 'cronogramas' | 'atualizar' | 'wiki' }) {
   const p = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true, className: 'navIco' };
   switch (nome) {
     case 'portfolio': return <svg {...p}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /></svg>;
     case 'projetos': return <svg {...p}><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" /></svg>;
+    case 'equipe': return <svg {...p}><circle cx="9" cy="7" r="3" /><path d="M2 21v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3M17 4a3 3 0 0 1 0 6M22 21v-3a5 5 0 0 0-3-4.6" /></svg>;
     case 'novo': return <svg {...p}><path d="M12 5v14M5 12h14" /></svg>;
     case 'cronogramas': return <svg {...p}><path d="M4 6h10M4 12h16M4 18h7" /></svg>;
     case 'atualizar': return <svg {...p}><path d="M20 6 9 17l-5-5" /></svg>;
     case 'wiki': return <svg {...p}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>;
-    default: return <svg {...p}><path d="M3 17l6-6 4 4 8-8" /><path d="M14 7h7v7" /></svg>;
   }
 }

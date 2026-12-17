@@ -58,6 +58,54 @@ test('PMO destaca toda a linha e não sublinha o nome no hover nos dois temas', 
 const { MemoryRouter } = require('react-router-dom') as typeof import('react-router-dom');
 const { TabelaProjetos } = require('../../src/components/portfolio/TabelaProjetos') as typeof import('../../src/components/portfolio/TabelaProjetos');
 const { PortfolioPage } = require('../../src/pages/PortfolioPage') as typeof import('../../src/pages/PortfolioPage');
+const { EquipeVmwarePage } = require('../../src/pages/EquipeVmwarePage') as typeof import('../../src/pages/EquipeVmwarePage');
+
+test('Equipe do patrocinador VMware reúne as duas especialidades ativas e só vincula projetos visíveis', () => {
+  const dadosAntes = dados;
+  const papelAntes = papelAtual;
+  const ana = { nome: 'Ana VMware', email: 'ana@exemplo.com', funcao: 'VMware', ativo: true };
+  const bruno = { nome: 'Bruno Servidor', email: 'bruno@exemplo.com', funcao: 'Servidor/VMware', ativo: true };
+  const equipeAna = [{ nome: ana.nome, email: ' ANA@EXEMPLO.COM ', funcao: 'Técnico', empresa: 'Systech' }];
+  const equipeBruno = [{ nome: 'Brúno Servidor', email: '', funcao: 'Técnico', empresa: 'Systech' }];
+  dados = {
+    ...dadosAntes,
+    tecnicos: [
+      ana, bruno,
+      { ...ana, nome: 'Carla Disponível', email: 'carla@exemplo.com' },
+      { ...ana, nome: 'Servidor exclusivo', funcao: 'Servidor' },
+      { ...ana, nome: 'Técnico genérico', funcao: 'Técnico' },
+      { ...ana, nome: 'VMware inativo', ativo: false },
+    ],
+    projetos: [
+      projetoTeste({ codigo: 'VM-ATV', tipo: 'VMware', equipe: equipeAna }),
+      projetoTeste({ codigo: 'OM-ATV', tipo: 'Omnissa', equipe: equipeBruno }),
+      projetoTeste({ codigo: 'SV-ATV', tipo: 'Servidores', equipe: equipeBruno }),
+      projetoTeste({ codigo: 'VM-ENC', tipo: 'VMware', situacaoCadastro: 'Encerrado', equipe: equipeAna }),
+    ],
+    atividades: {
+      'VM-ATV': [atividadeTeste({ responsavel: ana.email })],
+      'SV-ATV': [atividadeTeste({ responsavel: bruno.email })],
+      'VM-ENC': [atividadeTeste({ responsavel: ana.email })],
+    },
+  };
+  papelAtual = 'Patrocinador VMware';
+  try {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(EquipeVmwarePage)));
+    assert.match(html, /aria-label="VMware">[\s\S]*Ana VMware[\s\S]*href="\/projeto\/VM-ATV"[\s\S]*Carla Disponível[\s\S]*<b>0<\/b>/);
+    assert.match(html, /aria-label="VMware e Servidores">[\s\S]*Bruno Servidor[\s\S]*href="\/projeto\/OM-ATV"/);
+    assert.match(html, /3 técnicos · 2 em projeto · 1 disponível/);
+    assert.match(html, /placeholder="Buscar técnico ou projeto"/);
+    assert.match(html, /<option value="atraso">Com atraso/);
+    assert.equal((html.match(/<table /g) || []).length, 2);
+    assert.match(html, /Ana VMware[\s\S]*1 tarefa atrasada[\s\S]*Carla Disponível[\s\S]*>Disponível<\/span>/);
+    assert.match(html, /Bruno Servidor[\s\S]*>Em projeto<\/span>/);
+    assert.equal((html.match(/Ver agenda/g) || []).length, 2);
+    assert.doesNotMatch(html, /Alocar|Servidor exclusivo|Técnico genérico|VMware inativo|SV-ATV|VM-ENC/);
+  } finally {
+    dados = dadosAntes;
+    papelAtual = papelAntes;
+  }
+});
 
 function renderizarPortfolio(url: string, listaCompleta = false, papel: Papel = 'Patrocinador VMware') {
   const dadosAntes = dados;

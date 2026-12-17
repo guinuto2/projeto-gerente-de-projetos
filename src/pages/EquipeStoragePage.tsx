@@ -4,15 +4,12 @@ import { Link } from 'react-router-dom';
 import { usePortal } from '../state/PortalContext';
 import { useProjetosStorage } from '../state/useProjetosStorage';
 import { desatualizado, diasSemAtualizacao, equipeStorage, type MembroStorage, type ProjetoStorage } from '../lib/painelStorage';
+import { iniciaisPessoa } from '../lib/pessoas';
 import { plural } from '../components/storage/partes';
 import '../components/storage/painel-storage.css';
 import '../components/storage/projetos-storage.css';
 import '../components/storage/equipe-storage.css';
 
-const iniciais = (nome: string) => {
-  const p = nome.trim().split(/\s+/).filter(x => !/^(d[aeo]s?|e)$/i.test(x));
-  return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?';
-};
 const ultimaTexto = (m: MembroStorage, hoje: string) => {
   if (!m.ultima) return 'Sem registros';
   const d = diasSemAtualizacao({ modificado: m.ultima } as ProjetoStorage, hoje);
@@ -69,7 +66,7 @@ function Cartao({ area, m, hoje, foraDoCadastro }: { area: AreaTecnica; m: Membr
   return (
     <section className="card eqsCartao" aria-label={m.nome}>
       <header className="eqsCab">
-        <span className="eqsAvatar" aria-hidden="true">{iniciais(m.nome)}</span>
+        <span className="eqsAvatar" aria-hidden="true">{iniciaisPessoa(m.nome)}</span>
         <div className="eqsNome">
           <h2 title={m.nome}>{m.nome}</h2>
           <p>{foraDoCadastro ? 'Fora do cadastro ativo' : 'Pré-vendas'}</p>
